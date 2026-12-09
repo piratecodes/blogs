@@ -5,7 +5,7 @@ import { getSiteUrl } from "@/lib/seo/metadata";
 export default async function sitemap() {
   "use cache";
   cacheLife("minutes");
-  cacheTag("blogs", "services", "categories", "pages");
+  cacheTag("blogs", "services", "categories", "pages", "custom-pages");
 
   const baseUrl = getSiteUrl();
 
@@ -25,7 +25,7 @@ export default async function sitemap() {
   }));
 
   try {
-    const [pageConfigs, services, categories, posts] = await Promise.all([
+    const [pageConfigs, customPages, services, categories, posts] = await Promise.all([
       prisma.pageConfig.findMany({
         where: {
           pageKey: {
@@ -33,6 +33,10 @@ export default async function sitemap() {
           },
         },
         select: { pageKey: true, seoIsNoIndex: true, updatedAt: true },
+      }),
+      prisma.customPage.findMany({
+        where: { isPublished: true, seoIsNoIndex: false, deletedAt: null },
+        select: { slug: true, updatedAt: true },
       }),
       prisma.service.findMany({
         where: {
@@ -85,7 +89,12 @@ export default async function sitemap() {
       lastModified: p.updatedAt,
     }));
 
-    return [...staticRoutes, ...serviceUrls, ...categoryUrls, ...postUrls];
+    const customPageUrls = customPages.map((cp) => ({
+      url: `${baseUrl}/p/${cp.slug}`,
+      lastModified: cp.updatedAt,
+    }));
+
+    return [...staticRoutes, ...customPageUrls, ...serviceUrls, ...categoryUrls, ...postUrls];
   } catch (error) {
     console.error("[Sitemap] DB fallback:", error?.message || error);
     return fallbackStaticRoutes;

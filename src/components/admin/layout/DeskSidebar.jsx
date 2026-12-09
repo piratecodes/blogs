@@ -20,6 +20,7 @@ import {
   Image as ImageIcon,
 } from "lucide-react";
 import { useSidebar } from "./SidebarContext";
+import DeskBrandMark from "@/components/admin/shared/DeskBrandMark";
 import { canAccessDeskPath, ROLE_META, normalizeAdminRole } from "@/lib/rbac";
 
 const navItems = [
@@ -69,26 +70,8 @@ export default function DeskSidebar({ user, brand }) {
 
         {/* Brand Header */}
         <div className="h-22 flex items-center px-6 border-b border-outline/10 shrink-0 relative z-10">
-          <Link href="/desk" className="flex items-center gap-3 group">
-            {brand?.logoUrl ? (
-              <img
-                src={brand.logoUrl}
-                alt={brand.brandName || "Brand"}
-                className="h-9 w-auto object-contain rounded-lg"
-              />
-            ) : (
-              <div className="w-9 h-9 rounded-xl bg-primary text-on-primary flex items-center justify-center font-display font-black text-sm">
-                {(brand?.brandName || "SB").slice(0, 2).toUpperCase()}
-              </div>
-            )}
-            <div className="flex flex-col min-w-0">
-              <span className="font-display font-bold text-xs tracking-wider uppercase text-on-surface truncate">
-                {brand?.brandName || "Studio"}
-              </span>
-              <span className="text-[9px] tracking-[0.2em] uppercase font-semibold text-primary">
-                Owner Desk
-              </span>
-            </div>
+          <Link href="/desk" onClick={() => setIsOpen(false)} className="min-w-0 flex-1 group">
+            <DeskBrandMark brand={brand} variant="sidebar" subtitle="Owner Desk" />
           </Link>
         </div>
 

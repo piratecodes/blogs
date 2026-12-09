@@ -23,6 +23,7 @@ import {
 } from "lucide-react";
 import CroppedImageUploader from "@/components/admin/shared/CroppedImageUploader";
 import MediaPickerModal from "@/components/admin/shared/MediaPickerModal";
+import BrandShowcasePreviewModal from "@/components/admin/shared/BrandShowcasePreviewModal";
 import SeoChecklistWidget from "@/components/admin/shared/SeoChecklistWidget";
 import BlogRevisionsTab from "./BlogRevisionsTab";
 import ToggleSwitch from "@/components/shared/ToggleSwitch";
@@ -74,6 +75,7 @@ export default function BlogFormDrawer({
   const [activeTab, setActiveTab] = useState("basic");
   const [saving, setSaving] = useState(false);
   const [editorMediaOpen, setEditorMediaOpen] = useState(false);
+  const [showShowcasePreview, setShowShowcasePreview] = useState(false);
   const contentRef = useRef("");
 
   const defaultState = {
@@ -485,6 +487,15 @@ export default function BlogFormDrawer({
               </p>
             </div>
             <div className="flex items-center gap-2 sm:gap-3 shrink-0">
+              <button
+                type="button"
+                onClick={() => setShowShowcasePreview(true)}
+                className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container border border-outline/20 text-xs font-semibold text-on-surface hover:border-primary/40 hover:text-primary transition-colors cursor-pointer"
+                title="Preview formatted post in Brand theme before publishing"
+              >
+                <Eye className="w-3.5 h-3.5 text-primary" />
+                <span className="hidden sm:inline">Showcase</span>
+              </button>
               {blog?.id && form.slug && (
                 <a
                   href={previewHref}
@@ -1274,6 +1285,26 @@ export default function BlogFormDrawer({
             return { ...prev, content: nextContent };
           });
           toast.success("Inserted image into editor!");
+        }}
+      />
+
+      <BrandShowcasePreviewModal
+        isOpen={showShowcasePreview}
+        onClose={() => setShowShowcasePreview(false)}
+        title={`Post Showcase — ${form.title || "Untitled Draft"}`}
+        previewType="blogPost"
+        isUnpublished={form.publishMode !== "PUBLISH"}
+        liveHref={blog?.id && form.slug ? previewHref : ""}
+        payload={{
+          ...form,
+          title: form.title || "Untitled Article Draft",
+          content: contentRef.current ?? form.content,
+          category: categories?.find((c) => c.id === form.categoryId) || {
+            name: "Category",
+            slug: selectedCategorySlug,
+          },
+          namecard: selectedNamecard,
+          publishedAt: blog?.publishedAt || new Date().toISOString(),
         }}
       />
     </>

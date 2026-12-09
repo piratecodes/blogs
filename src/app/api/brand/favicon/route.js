@@ -77,12 +77,15 @@ export async function GET(request) {
 
             const buf = await readStreamWithLimit(upstream, MAX_FAVICON_BYTES);
             if (buf && buf.byteLength > 0) {
+              const hasVersion = Boolean(new URL(request.url).searchParams.get("v"));
               return new NextResponse(buf, {
                 status: 200,
                 headers: {
                   "Content-Type": safeType,
                   "X-Content-Type-Options": "nosniff",
-                  "Cache-Control": "public, max-age=3600",
+                  "Cache-Control": hasVersion
+                    ? "public, max-age=86400, must-revalidate"
+                    : "no-cache, max-age=0, must-revalidate",
                 },
               });
             }
@@ -94,5 +97,7 @@ export async function GET(request) {
     // Fallback below
   }
 
-  return NextResponse.redirect(new URL("/favicon.ico", request.url));
+  const fallbackRes = NextResponse.redirect(new URL("/favicon.ico", request.url));
+  fallbackRes.headers.set("Cache-Control", "no-cache, max-age=0, must-revalidate");
+  return fallbackRes;
 }

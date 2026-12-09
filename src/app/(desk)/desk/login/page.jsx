@@ -5,7 +5,6 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  Shield,
   Lock,
   User,
   ArrowRight,
@@ -14,6 +13,7 @@ import {
   AlertTriangle,
 } from "lucide-react";
 import { login, getLoginSecurityStatus } from "@/actions/auth";
+import DeskBrandMark from "@/components/admin/shared/DeskBrandMark";
 import toast from "react-hot-toast";
 
 function formatCountdown(totalSeconds) {
@@ -130,18 +130,8 @@ export default function DeskLoginPage() {
         transition={{ duration: 0.45 }}
         className="w-full max-w-md rounded-3xl bg-surface-container-lowest/90 backdrop-blur-2xl border border-outline/15 p-8 shadow-2xl relative z-10"
       >
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-11 h-11 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary">
-            <Shield className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-primary font-bold">
-              Protected Perimeter
-            </p>
-            <h1 className="font-display text-xl font-extrabold text-on-surface">
-              Owner Desk Login
-            </h1>
-          </div>
+        <div className="mb-6">
+          <DeskBrandMark variant="auth" subtitle="Owner Desk Login" />
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-4">

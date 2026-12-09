@@ -141,13 +141,18 @@ export async function requestPasswordReset(formData) {
       timeStyle: "medium",
     }).format(expiresAt);
 
-    // Terminal verification printout (for checking hash & link during setup/testing)
-    console.log("\n============================================================");
-    console.log(`[PASSWORD RESET] Admin: ${user.username} (${user.email})`);
-    console.log(`[PASSWORD RESET] DB Token Hash: ${tokenHash}`);
-    console.log(`[PASSWORD RESET] Temporary Link: ${resetUrl}`);
-    console.log(`[PASSWORD RESET] Expires At (IST): ${istExpiry} (${ttlMinutes} min)`);
-    console.log("============================================================\n");
+    // Terminal verification printout (dev/local checking or explicit debug flag only — never leak reset URLs into prod logs)
+    if (
+      process.env.NODE_ENV !== "production" ||
+      process.env.DEBUG_RESET_LINKS === "true"
+    ) {
+      console.log("\n============================================================");
+      console.log(`[PASSWORD RESET] Admin: ${user.username} (${user.email})`);
+      console.log(`[PASSWORD RESET] DB Token Hash: ${tokenHash}`);
+      console.log(`[PASSWORD RESET] Temporary Link: ${resetUrl}`);
+      console.log(`[PASSWORD RESET] Expires At (IST): ${istExpiry} (${ttlMinutes} min)`);
+      console.log("============================================================\n");
+    }
 
     const brand = await prisma.brandSettings
       .findUnique({ where: { id: 1 }, select: { brandName: true } })

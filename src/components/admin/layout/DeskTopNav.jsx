@@ -5,6 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Menu, ExternalLink, LogOut, KeyRound, MonitorSmartphone } from "lucide-react";
 import { useSidebar } from "./SidebarContext";
+import DeskBrandMark from "@/components/admin/shared/DeskBrandMark";
+import DeskThemeToggle from "@/components/admin/shared/DeskThemeToggle";
 import ProfileEditModal from "@/components/admin/shared/ProfileEditModal";
 import SessionsManagerModal from "@/components/admin/shared/SessionsManagerModal";
 import { logout, changePassword } from "@/actions/auth";
@@ -63,13 +65,18 @@ export default function DeskTopNav({ user }) {
           >
             <Menu className="w-5 h-5" />
           </button>
-          <span className="hidden sm:inline-flex items-center gap-2 text-xs font-mono text-on-surface-variant">
+          <div className="lg:hidden min-w-0">
+            <DeskBrandMark variant="compact" />
+          </div>
+          <span className="hidden lg:inline-flex items-center gap-2 text-xs font-mono text-on-surface-variant">
             <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
             ONLINE // {user?.username}
           </span>
         </div>
 
         <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <DeskThemeToggle compact />
+
           <Link
             href="/"
             target="_blank"

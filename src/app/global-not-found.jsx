@@ -6,6 +6,7 @@ import { getCachedBrandSettings } from "@/lib/data/public";
 import {
   buildBrandThemeCss,
   buildGoogleFontsStylesheetUrl,
+  getBrandFaviconPath,
 } from "@/lib/brand-theme";
 
 const inter = Inter({
@@ -31,14 +32,15 @@ async function loadSafeBrand() {
 export async function generateMetadata() {
   const brand = await loadSafeBrand();
   const brandName = brand?.brandName || "Studio Brand";
+  const faviconHref = getBrandFaviconPath(brand);
 
   return {
     title: `404 - Page Not Found | ${brandName}`,
     description: brand?.siteDescription || "The page you are looking for does not exist.",
     robots: { index: false, follow: false },
     icons: {
-      icon: [{ url: "/api/brand/favicon" }],
-      shortcut: ["/api/brand/favicon"],
+      icon: [{ url: faviconHref }],
+      shortcut: [faviconHref],
       apple: brand?.appleTouchIconUrl ? [{ url: brand.appleTouchIconUrl }] : [],
     },
   };

@@ -13,6 +13,7 @@ import {
   Loader2,
   ArrowUp,
   ArrowDown,
+  Eye,
 } from "lucide-react";
 import DeskPageHero from "@/components/admin/layout/DeskPageHero";
 import CroppedImageUploader from "@/components/admin/shared/CroppedImageUploader";
@@ -20,8 +21,10 @@ import HeroMediaUploader from "@/components/admin/shared/HeroMediaUploader";
 import LandingHeroEditor from "@/components/admin/pages/LandingHeroEditor";
 import PromoCarouselEditor from "@/components/admin/pages/PromoCarouselEditor";
 import DynamicSectionsEditor from "@/components/admin/pages/DynamicSectionsEditor";
+import CustomPagesManager from "@/components/admin/pages/CustomPagesManager";
 import LegalSectionsEditor from "@/components/admin/pages/LegalSectionsEditor";
 import SeoFieldsPanel from "@/components/admin/shared/SeoFieldsPanel";
+import BrandShowcasePreviewModal from "@/components/admin/shared/BrandShowcasePreviewModal";
 import ToggleSwitch from "@/components/shared/ToggleSwitch";
 import StyledSelect from "@/components/shared/StyledSelect";
 import { updatePageConfig } from "@/actions/pages";
@@ -42,6 +45,7 @@ const TABS = [
   { key: "privacy", label: "Privacy Policy" },
   { key: "terms", label: "Terms & Conditions" },
   { key: "navigation", label: "Header & Footer" },
+  { key: "customPages", label: "Custom Pages (/p/...)" },
 ];
 
 const HOME_CAROUSEL_PLACEMENTS = [
@@ -95,10 +99,18 @@ function AlignmentPicker({ value, onChange, includeSplit = true }) {
   );
 }
 
-export default function PagesStudioClient({ initialConfigs }) {
+export default function PagesStudioClient({
+  initialConfigs,
+  initialCustomPages = [],
+  initialSectionTemplates = [],
+}) {
   const [activeTab, setActiveTab] = useState("landing");
   const [configs, setConfigs] = useState(initialConfigs);
+  const [savedTemplates, setSavedTemplates] = useState(
+    initialSectionTemplates || []
+  );
   const [saving, setSaving] = useState(false);
+  const [showShowcase, setShowShowcase] = useState(false);
   const dirtyTabsRef = useRef(new Set());
 
   useEffect(() => {
@@ -423,15 +435,27 @@ export default function PagesStudioClient({ initialConfigs }) {
         description="Edit every section, CTA button, heading, layout alignment, and navigation menu across all public pages."
         iconNode={<Layers className="w-6 h-6 text-primary" />}
         actions={
-          <button
-            type="button"
-            onClick={handleSavePage}
-            disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-display font-bold uppercase tracking-wider hover:bg-primary-container transition-colors"
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Save "{activeTab}" Page
-          </button>
+          activeTab !== "customPages" ? (
+            <div className="flex flex-wrap items-center gap-2">
+              <button
+                type="button"
+                onClick={() => setShowShowcase(true)}
+                className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container border border-outline/20 text-xs font-display font-bold uppercase tracking-wider text-on-surface hover:border-primary/50 hover:text-primary transition-colors cursor-pointer"
+              >
+                <Eye className="w-4 h-4" />
+                Preview Showcase
+              </button>
+              <button
+                type="button"
+                onClick={handleSavePage}
+                disabled={saving}
+                className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-display font-bold uppercase tracking-wider hover:bg-primary-container transition-colors cursor-pointer"
+              >
+                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                Save "{activeTab}" Page
+              </button>
+            </div>
+          ) : null
         }
       />
 
@@ -454,7 +478,7 @@ export default function PagesStudioClient({ initialConfigs }) {
       </div>
 
       {/* Full Page SEO Suite */}
-      {activeTab !== "navigation" && (
+      {activeTab !== "navigation" && activeTab !== "customPages" && (
         <div className="rounded-3xl bg-surface-container-lowest/75 border border-outline/15 p-6 space-y-3">
           <h2 className="font-display text-sm font-bold uppercase tracking-widest text-on-surface">
             Full Page SEO & OpenGraph ({activeTab})
@@ -678,6 +702,8 @@ export default function PagesStudioClient({ initialConfigs }) {
             sections={currentConfig?.sections?.dynamicSections || []}
             onChange={(val) => setDirectSection("dynamicSections", val)}
             folder="pages/landing"
+            savedTemplates={savedTemplates}
+            onTemplatesChange={setSavedTemplates}
           />
           {renderSectionEditor("closingCta", "Closing CTA Section")}
         </div>
@@ -715,6 +741,8 @@ export default function PagesStudioClient({ initialConfigs }) {
             sections={currentConfig?.sections?.dynamicSections || []}
             onChange={(val) => setDirectSection("dynamicSections", val)}
             folder="pages/about"
+            savedTemplates={savedTemplates}
+            onTemplatesChange={setSavedTemplates}
           />
 
           {renderSectionEditor("cta", "About Bottom CTA Section")}
@@ -829,6 +857,8 @@ export default function PagesStudioClient({ initialConfigs }) {
             sections={currentConfig?.sections?.dynamicSections || []}
             onChange={(val) => setDirectSection("dynamicSections", val)}
             folder="pages/services"
+            savedTemplates={savedTemplates}
+            onTemplatesChange={setSavedTemplates}
           />
           {renderSectionEditor("cta", "Services Bottom CTA Section")}
         </div>
@@ -903,6 +933,14 @@ export default function PagesStudioClient({ initialConfigs }) {
             folder={`pages/${activeTab}`}
           />
         </div>
+      )}
+
+      {activeTab === "customPages" && (
+        <CustomPagesManager
+          initialPages={initialCustomPages}
+          savedTemplates={savedTemplates}
+          onTemplatesChange={setSavedTemplates}
+        />
       )}
 
       {activeTab === "navigation" && (
@@ -1262,6 +1300,26 @@ export default function PagesStudioClient({ initialConfigs }) {
           </div>
         </div>
       )}
+
+      <BrandShowcasePreviewModal
+        isOpen={showShowcase}
+        onClose={() => setShowShowcase(false)}
+        title={`${activeTab.charAt(0).toUpperCase() + activeTab.slice(1)} Page Showcase Preview`}
+        previewType={activeTab}
+        payload={currentConfig}
+        isUnpublished={dirtyTabsRef.current.has(activeTab)}
+        liveHref={
+          activeTab === "landing"
+            ? "/"
+            : activeTab === "privacy"
+              ? "/privacy-policy"
+              : activeTab === "terms"
+                ? "/terms-and-conditions"
+                : activeTab === "navigation"
+                  ? "/"
+                  : `/${activeTab}`
+        }
+      />
     </div>
   );
 }

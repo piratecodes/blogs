@@ -42,15 +42,13 @@ export default async function robots() {
         "/desk/",
         "/desk",
         "/api/",
-        ...(rssEnabled ? [] : ["/rss.xml"]),
         ...(llmsTxtEnabled ? [] : ["/llms.txt"]),
         ...(llmsFullTxtEnabled ? [] : ["/llms-full.txt"]),
         ...extraDisallows,
       ],
     },
-    sitemap: [
-      `${baseUrl}/sitemap.xml`,
-      ...(rssEnabled ? [`${baseUrl}/rss.xml`] : []),
-    ],
+    sitemap: rssEnabled
+      ? [`${baseUrl}/sitemap.xml`, `${baseUrl}/rss.xml`]
+      : [`${baseUrl}/sitemap.xml`],
   };
 }

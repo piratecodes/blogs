@@ -12,8 +12,7 @@
     "db:migrate": "prisma migrate dev",
     "db:migrate:deploy": "prisma migrate deploy",
     "db:seed": "node prisma/seed.js",
-    "copy-standalone": "cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/",
-    "postinstall": "prisma skills sync || exit 0"
+    "copy-standalone": "cp -r public .next/standalone/ && cp -r .next/static .next/standalone/.next/"
   },
   "prisma": {
     "seed": "node prisma/seed.js"

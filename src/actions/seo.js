@@ -109,7 +109,7 @@ export async function compileLlmsFromDatabase() {
 
   try {
     const siteUrl = getSiteUrl();
-    const [brand, company, services, categories, posts] = await Promise.all([
+    const [brand, company, services, categories, posts, customPages] = await Promise.all([
       prisma.brandSettings.findUnique({ where: { id: 1 } }),
       prisma.companySettings.findUnique({ where: { id: 1 } }),
       prisma.service.findMany({
@@ -130,6 +130,11 @@ export async function compileLlmsFromDatabase() {
         take: 40,
         include: { category: true },
       }),
+      prisma.customPage.findMany({
+        where: { isPublished: true, seoIsNoIndex: false, deletedAt: null },
+        orderBy: { publishedAt: "desc" },
+        take: 30,
+      }),
     ]);
 
     const name = brand?.brandName || "ServiceBlog Studio";
@@ -149,6 +154,16 @@ export async function compileLlmsFromDatabase() {
       `- [Privacy Policy](${siteUrl}/privacy-policy)`,
       `- [Terms & Conditions](${siteUrl}/terms-and-conditions)`,
       "",
+      ...(customPages.length
+        ? [
+            "## Custom Landing Pages",
+            ...customPages.map(
+              (cp) =>
+                `- [${cp.title}](${siteUrl}/p/${cp.slug})${cp.excerpt ? `: ${cp.excerpt}` : ""}`
+            ),
+            "",
+          ]
+        : []),
       ...(services.length
         ? [
             "## Services",

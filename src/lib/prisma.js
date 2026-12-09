@@ -11,7 +11,11 @@ const hasRequiredModels =
   !!globalForPrisma.prisma?.redirectRule &&
   !!globalForPrisma.prisma?.adminSession &&
   !!globalForPrisma.prisma?.lead &&
-  !!globalForPrisma.prisma?.blockedIp;
+  !!globalForPrisma.prisma?.blockedIp &&
+  !!globalForPrisma.prisma?.customPage &&
+  !!globalForPrisma.prisma?.sectionTemplate &&
+  !!globalForPrisma.prisma?.blogRevision &&
+  !!globalForPrisma.prisma?.passwordResetToken;
 
 if (globalForPrisma.prisma && !hasRequiredModels) {
   globalForPrisma.prisma.$disconnect?.().catch(() => {});

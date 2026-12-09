@@ -195,10 +195,11 @@ export async function syncExistingMediaFromDb() {
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
-    const [brand, pages, services, categories, posts, namecards, admins] =
+    const [brand, pages, customPages, services, categories, posts, namecards, admins] =
       await Promise.all([
         prisma.brandSettings.findUnique({ where: { id: 1 } }),
         prisma.pageConfig.findMany(),
+        prisma.customPage.findMany({ select: { slug: true, seoOgImage: true, sections: true } }),
         prisma.service.findMany({ select: { imageUrl: true, seoOgImage: true, detailContent: true } }),
         prisma.category.findMany({ select: { coverImage: true, seoOgImage: true } }),
         prisma.blogPost.findMany({ select: { coverImage: true, content: true } }),
@@ -241,6 +242,13 @@ export async function syncExistingMediaFromDb() {
       if (Array.isArray(hero?.heroImages)) {
         hero.heroImages.forEach((img) => addUrl(img?.url, `${p.pageKey}-hero`));
       }
+    }
+    for (const cp of customPages) {
+      addUrl(cp.seoOgImage, `pages/custom/${cp.slug}`);
+      const matches = (JSON.stringify(cp.sections || []) || "").match(
+        /https?:\/\/res\.cloudinary\.com\/[^"'\s)]+/gi
+      ) || [];
+      matches.forEach((m) => addUrl(m, `pages/custom/${cp.slug}`));
     }
     for (const s of services) {
       addUrl(s.imageUrl, "services");
@@ -334,32 +342,35 @@ export async function getMediaAssetUsage(url) {
   if (!url || typeof url !== "string") return { success: true, references: [] };
 
   try {
-    const [posts, services, categories, namecards, pages, brand] = await Promise.all([
-      prisma.blogPost.findMany({
-        where: { OR: [{ coverImage: url }, { content: { contains: url } }] },
-        select: { title: true, slug: true },
-        take: 15,
-      }),
-      prisma.service.findMany({
-        where: {
-          OR: [{ imageUrl: url }, { seoOgImage: url }, { detailContent: { contains: url } }],
-        },
-        select: { title: true, slug: true },
-        take: 15,
-      }),
-      prisma.category.findMany({
-        where: { OR: [{ coverImage: url }, { seoOgImage: url }] },
-        select: { name: true, slug: true },
-        take: 10,
-      }),
-      prisma.namecard.findMany({
-        where: { imageUrl: url },
-        select: { name: true },
-        take: 10,
-      }),
-      prisma.pageConfig.findMany({ select: { pageKey: true, seoOgImage: true, sections: true } }),
-      prisma.brandSettings.findUnique({ where: { id: 1 } }),
-    ]);
+    const [posts, services, categories, namecards, pages, customPages, templates, brand] =
+      await Promise.all([
+        prisma.blogPost.findMany({
+          where: { OR: [{ coverImage: url }, { content: { contains: url } }] },
+          select: { title: true, slug: true },
+          take: 15,
+        }),
+        prisma.service.findMany({
+          where: {
+            OR: [{ imageUrl: url }, { seoOgImage: url }, { detailContent: { contains: url } }],
+          },
+          select: { title: true, slug: true },
+          take: 15,
+        }),
+        prisma.category.findMany({
+          where: { OR: [{ coverImage: url }, { seoOgImage: url }] },
+          select: { name: true, slug: true },
+          take: 10,
+        }),
+        prisma.namecard.findMany({
+          where: { imageUrl: url },
+          select: { name: true },
+          take: 10,
+        }),
+        prisma.pageConfig.findMany({ select: { pageKey: true, seoOgImage: true, sections: true } }),
+        prisma.customPage.findMany({ select: { title: true, slug: true, seoOgImage: true, sections: true } }),
+        prisma.sectionTemplate.findMany({ select: { name: true, blockJson: true } }),
+        prisma.brandSettings.findUnique({ where: { id: 1 } }),
+      ]);
 
     const refs = [
       ...posts.map((p) => `Blog: ${p.title}`),
@@ -374,6 +385,21 @@ export async function getMediaAssetUsage(url) {
         (p.sections && JSON.stringify(p.sections).includes(url))
       ) {
         refs.push(`Page: ${p.pageKey}`);
+      }
+    }
+
+    for (const cp of customPages) {
+      if (
+        cp.seoOgImage === url ||
+        (cp.sections && JSON.stringify(cp.sections).includes(url))
+      ) {
+        refs.push(`Custom Page: /p/${cp.slug}`);
+      }
+    }
+
+    for (const t of templates) {
+      if (t.blockJson && JSON.stringify(t.blockJson).includes(url)) {
+        refs.push(`Template: ${t.name}`);
       }
     }
 

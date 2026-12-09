@@ -23,6 +23,7 @@ import {
 import DeskPageHero from "@/components/admin/layout/DeskPageHero";
 import CroppedImageUploader from "@/components/admin/shared/CroppedImageUploader";
 import MediaPickerModal from "@/components/admin/shared/MediaPickerModal";
+import BrandShowcasePreviewModal from "@/components/admin/shared/BrandShowcasePreviewModal";
 import SeoFieldsPanel from "@/components/admin/shared/SeoFieldsPanel";
 import SeoChecklistWidget from "@/components/admin/shared/SeoChecklistWidget";
 import ToggleSwitch from "@/components/shared/ToggleSwitch";
@@ -52,6 +53,7 @@ export default function ServicesAdminClient({ initialServices }) {
   const [editing, setEditing] = useState(null);
   const [saving, setSaving] = useState(false);
   const [editorMediaOpen, setEditorMediaOpen] = useState(false);
+  const [showShowcasePreview, setShowShowcasePreview] = useState(false);
   const [selectedIds, setSelectedIds] = useState([]);
   const [bulkBusy, setBulkBusy] = useState(false);
   const [cloningId, setCloningId] = useState(null);
@@ -810,14 +812,24 @@ export default function ServicesAdminClient({ initialServices }) {
                 />
               </div>
 
-              <button
-                type="submit"
-                disabled={saving}
-                className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-display font-bold uppercase tracking-wider"
-              >
-                {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-                Save Service
-              </button>
+              <div className="flex items-center gap-2">
+                <button
+                  type="button"
+                  onClick={() => setShowShowcasePreview(true)}
+                  className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-surface-container-highest border border-outline/20 text-xs font-display font-bold uppercase tracking-wider text-on-surface hover:border-primary/40 hover:text-primary cursor-pointer"
+                >
+                  <Eye className="w-4 h-4 text-primary" />
+                  Preview Showcase
+                </button>
+                <button
+                  type="submit"
+                  disabled={saving}
+                  className="inline-flex items-center gap-2 px-6 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-display font-bold uppercase tracking-wider cursor-pointer"
+                >
+                  {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+                  Save Service
+                </button>
+              </div>
             </div>
           </form>
         </div>
@@ -839,6 +851,20 @@ export default function ServicesAdminClient({ initialServices }) {
           );
           toast.success("Inserted image into service editor!");
         }}
+      />
+
+      <BrandShowcasePreviewModal
+        isOpen={showShowcasePreview}
+        onClose={() => setShowShowcasePreview(false)}
+        title={`Service Showcase — ${editing?.title || "Draft Service"}`}
+        previewType="serviceItem"
+        payload={editing || {}}
+        isUnpublished={!editing?.isPublished}
+        liveHref={
+          editing?.id && editing?.hasDetailPage && editing?.slug
+            ? `/services/${editing.slug}?preview=1`
+            : ""
+        }
       />
     </div>
   );

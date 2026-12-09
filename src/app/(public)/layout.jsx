@@ -15,6 +15,7 @@ import {
   getCachedActiveCategories,
   getCachedPublishedBlogs,
   getCachedPublishedServices,
+  getCachedPublishedCustomPages,
   getCachedSeoSettings,
 } from "@/lib/data/public";
 import { buildMetadata, getSiteUrl } from "@/lib/seo/metadata";
@@ -22,6 +23,7 @@ import { buildDefaultGlobalSchema } from "@/lib/seo/schema";
 import {
   buildBrandThemeCss,
   buildGoogleFontsStylesheetUrl,
+  getBrandFaviconPath,
 } from "@/lib/brand-theme";
 import { sanitizeGtmId } from "@/lib/url-validation";
 
@@ -41,6 +43,7 @@ export async function generateMetadata() {
   const brand = await getCachedBrandSettings();
   const brandName = brand?.brandName || "Studio Brand";
   const defaultTitle = brand?.siteTitle || `${brandName} | Services & Blogs`;
+  const faviconHref = getBrandFaviconPath(brand);
   return {
     ...buildMetadata({
       title: {
@@ -50,15 +53,15 @@ export async function generateMetadata() {
       brand,
     }),
     icons: {
-      icon: [{ url: "/api/brand/favicon" }],
-      shortcut: ["/api/brand/favicon"],
+      icon: [{ url: faviconHref }],
+      shortcut: [faviconHref],
       apple: brand?.appleTouchIconUrl ? [{ url: brand.appleTouchIconUrl }] : [],
     },
   };
 }
 
 async function PublicLayoutContent({ children }) {
-  const [brand, company, navConfig, categories, posts, services, seo] =
+  const [brand, company, navConfig, categories, posts, services, customPages, seo] =
     await Promise.all([
       getCachedBrandSettings(),
       getCachedCompanySettings(),
@@ -66,6 +69,7 @@ async function PublicLayoutContent({ children }) {
       getCachedActiveCategories(),
       getCachedPublishedBlogs(25),
       getCachedPublishedServices(),
+      getCachedPublishedCustomPages(),
       getCachedSeoSettings(),
     ]);
 
@@ -145,6 +149,7 @@ async function PublicLayoutContent({ children }) {
         categories={categories}
         posts={posts}
         services={services}
+        customPages={customPages}
         rssEnabled={seo?.rssEnabled !== false}
         llmsTxtEnabled={seo?.llmsTxtEnabled !== false}
       >

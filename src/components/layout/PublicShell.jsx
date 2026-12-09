@@ -14,6 +14,7 @@ export default function PublicShell({
   categories,
   posts,
   services,
+  customPages = [],
   rssEnabled,
   llmsTxtEnabled,
 }) {
@@ -44,6 +45,7 @@ export default function PublicShell({
         posts={posts}
         services={services}
         categories={categories}
+        customPages={customPages}
       />
       <FloatingContactButton
         company={company}

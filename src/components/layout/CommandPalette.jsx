@@ -3,7 +3,7 @@
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { Dialog, DialogPanel } from "@headlessui/react";
-import { Search, FileText, Briefcase, FolderTree, ArrowRight, X } from "lucide-react";
+import { Search, FileText, Briefcase, FolderTree, ArrowRight, X, Globe } from "lucide-react";
 import { sanitizePublicUrl } from "@/lib/url-validation";
 
 export default function CommandPalette({
@@ -12,6 +12,7 @@ export default function CommandPalette({
   posts = [],
   services = [],
   categories = [],
+  customPages = [],
 }) {
   const router = useRouter();
   const [query, setQuery] = useState("");
@@ -61,6 +62,16 @@ export default function CommandPalette({
     .filter((c) => !q || c.name?.toLowerCase().includes(q))
     .slice(0, 4);
 
+  const matchedCustomPages = customPages
+    .filter(
+      (cp) =>
+        !q ||
+        cp.title?.toLowerCase().includes(q) ||
+        cp.slug?.toLowerCase().includes(q) ||
+        cp.excerpt?.toLowerCase().includes(q)
+    )
+    .slice(0, 4);
+
   const navigate = (href) => {
     const safeHref = sanitizePublicUrl(href, "/");
     onClose(false);
@@ -77,6 +88,7 @@ export default function CommandPalette({
     ...matchedServices.map((s) =>
       s.hasDetailPage ? `/services/${s.slug}` : sanitizePublicUrl(s.buttonLink, "/services")
     ),
+    ...matchedCustomPages.map((cp) => `/p/${cp.slug}`),
     ...matchedCats.map((c) => `/blog/${c.slug}`),
   ];
 
@@ -185,6 +197,35 @@ export default function CommandPalette({
               </div>
             )}
 
+            {matchedCustomPages.length > 0 && (
+              <div>
+                <p className="px-3 py-1 text-[10px] font-display font-bold uppercase tracking-widest text-secondary">
+                  Landing Pages
+                </p>
+                {matchedCustomPages.map((cp) => (
+                  <button
+                    key={cp.id}
+                    type="button"
+                    onClick={() => navigate(`/p/${cp.slug}`)}
+                    className="w-full flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl hover:bg-surface-container text-left transition-colors"
+                  >
+                    <div className="flex items-center gap-3 min-w-0">
+                      <Globe className="w-4 h-4 text-primary shrink-0" />
+                      <div className="min-w-0">
+                        <span className="text-sm font-semibold text-on-surface truncate block">
+                          {cp.title}
+                        </span>
+                        <span className="text-[11px] font-mono text-secondary truncate block">
+                          /p/{cp.slug}
+                        </span>
+                      </div>
+                    </div>
+                    <ArrowRight className="w-3.5 h-3.5 text-secondary shrink-0" />
+                  </button>
+                ))}
+              </div>
+            )}
+
             {matchedCats.length > 0 && (
               <div>
                 <p className="px-3 py-1 text-[10px] font-display font-bold uppercase tracking-widest text-secondary">
@@ -208,9 +249,10 @@ export default function CommandPalette({
 
             {matchedPosts.length === 0 &&
               matchedServices.length === 0 &&
+              matchedCustomPages.length === 0 &&
               matchedCats.length === 0 && (
                 <p className="py-8 text-center text-sm text-secondary">
-                  No matching articles, categories, or services found.
+                  No matching articles, pages, categories, or services found.
                 </p>
               )}
           </div>

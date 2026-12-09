@@ -7,6 +7,7 @@ import { cookies, headers } from "next/headers";
 import { notFound } from "next/navigation";
 import { revalidatePath, updateTag } from "next/cache";
 import { hasPermission } from "@/lib/rbac";
+import { sanitizeUserDeskThemeMode } from "@/lib/brand-theme";
 import { sanitizeAdminStoredUrl } from "@/lib/url-validation";
 import { cleanupReplacedCloudinaryUrls } from "@/lib/media-cleanup";
 import {
@@ -308,6 +309,7 @@ export async function getAuthUser() {
       profileImage: true,
       designation: true,
       bio: true,
+      deskThemeMode: true,
       isActive: true,
       lastLoginAt: true,
     },
@@ -332,6 +334,7 @@ export async function verifyAdminSession(requiredPermission = null) {
       profileImage: true,
       designation: true,
       bio: true,
+      deskThemeMode: true,
       isActive: true,
       lastLoginAt: true,
     },
@@ -474,6 +477,20 @@ export async function updateProfile(formData) {
       }
     }
 
+    const deskThemeModeRaw = formData.get("deskThemeMode");
+    if (deskThemeModeRaw !== null) {
+      const brandPolicy = await prisma.brandSettings.findUnique({
+        where: { id: 1 },
+        select: { deskThemeLocked: true },
+      });
+      if (!brandPolicy?.deskThemeLocked) {
+        data.deskThemeMode = sanitizeUserDeskThemeMode(
+          deskThemeModeRaw.toString(),
+          "INHERIT"
+        );
+      }
+    }
+
     const existingUser = await prisma.adminUser.findUnique({
       where: { id: auth.userId },
       select: { profileImage: true },
@@ -491,6 +508,7 @@ export async function updateProfile(formData) {
         profileImage: true,
         designation: true,
         bio: true,
+        deskThemeMode: true,
       },
     });
 
@@ -515,6 +533,39 @@ export async function updateProfile(formData) {
   } catch (error) {
     console.error("Profile Update Error:", error);
     return { success: false, error: "Failed to update profile." };
+  }
+}
+
+export async function updateMyDeskThemeMode(nextMode) {
+  const auth = await verifyAdminWriteSession();
+  if (!auth) return { success: false, error: "Unauthorized" };
+
+  try {
+    const brandPolicy = await prisma.brandSettings.findUnique({
+      where: { id: 1 },
+      select: { deskThemeLocked: true },
+    });
+
+    if (brandPolicy?.deskThemeLocked) {
+      return {
+        success: false,
+        locked: true,
+        error: "Desk theme is locked to workspace default by your Super Admin.",
+      };
+    }
+
+    const sanitized = sanitizeUserDeskThemeMode(nextMode, "INHERIT");
+    const updated = await prisma.adminUser.update({
+      where: { id: auth.userId },
+      data: { deskThemeMode: sanitized },
+      select: { deskThemeMode: true },
+    });
+
+    revalidatePath("/desk", "layout");
+    return { success: true, deskThemeMode: updated.deskThemeMode };
+  } catch (error) {
+    console.error("Desk Theme Update Error:", error);
+    return { success: false, error: "Failed to save theme preference." };
   }
 }
 

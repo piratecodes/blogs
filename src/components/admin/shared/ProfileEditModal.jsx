@@ -6,6 +6,7 @@ import { Loader2, Save, X, UserCog } from "lucide-react";
 import CroppedImageUploader from "./CroppedImageUploader";
 import { updateProfile } from "@/actions/auth";
 import { updateAdminUser } from "@/actions/admins";
+import { useDeskTheme } from "@/components/admin/layout/DeskThemeContext";
 import {
   commitAndFlushPendingUploads,
   flushPendingUploads,
@@ -20,6 +21,7 @@ export default function ProfileEditModal({
   onSaved,
 }) {
   const router = useRouter();
+  const { isLocked, workspaceDefault } = useDeskTheme();
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     firstName: "",
@@ -29,6 +31,7 @@ export default function ProfileEditModal({
     designation: "",
     bio: "",
     profileImage: "",
+    deskThemeMode: "INHERIT",
   });
 
   useEffect(() => {
@@ -41,6 +44,7 @@ export default function ProfileEditModal({
         designation: initialUser.designation || "Administrator",
         bio: initialUser.bio || "",
         profileImage: initialUser.profileImage || "",
+        deskThemeMode: initialUser.deskThemeMode || "INHERIT",
       });
     }
   }, [isOpen, initialUser]);
@@ -60,6 +64,9 @@ export default function ProfileEditModal({
       fd.append("designation", form.designation);
       fd.append("bio", form.bio);
       fd.append("profileImage", form.profileImage || "");
+      if (mode === "self" && !isLocked) {
+        fd.append("deskThemeMode", form.deskThemeMode || "INHERIT");
+      }
 
       const res =
         mode === "admin" ? await updateAdminUser(fd) : await updateProfile(fd);
@@ -215,6 +222,47 @@ export default function ProfileEditModal({
               className="w-full px-3.5 py-2.5 rounded-xl bg-surface-container-lowest border border-outline/20 text-xs text-on-surface"
             />
           </div>
+
+          {mode === "self" && (
+            <div className="p-3.5 rounded-2xl bg-surface-container-lowest border border-outline/15 space-y-2">
+              <div className="flex items-center justify-between gap-2">
+                <label className="text-[11px] font-semibold uppercase tracking-wider text-on-surface-variant">
+                  Personal Desk Theme
+                </label>
+                <span className="text-[10px] font-mono text-on-surface-variant">
+                  Workspace: {workspaceDefault === "DEFAULT" ? "Default" : "Brand"}
+                </span>
+              </div>
+              {isLocked ? (
+                <p className="text-[11px] text-on-surface-variant">
+                  Locked to Workspace Default by your Super Admin.
+                </p>
+              ) : (
+                <div className="grid grid-cols-3 gap-1.5">
+                  {[
+                    { value: "INHERIT", label: "Workspace Default" },
+                    { value: "BRAND", label: "Brand Optimised" },
+                    { value: "DEFAULT", label: "Default Dark" },
+                  ].map((opt) => (
+                    <button
+                      key={opt.value}
+                      type="button"
+                      onClick={() =>
+                        setForm((prev) => ({ ...prev, deskThemeMode: opt.value }))
+                      }
+                      className={`px-2 py-2 rounded-xl text-[11px] font-semibold border transition-colors cursor-pointer ${
+                        form.deskThemeMode === opt.value
+                          ? "bg-primary/15 border-primary/40 text-primary"
+                          : "bg-surface-container border-outline/15 text-on-surface-variant hover:text-on-surface"
+                      }`}
+                    >
+                      {opt.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
+          )}
 
           <div className="flex justify-end gap-2 pt-2 border-t border-outline/10">
             <button

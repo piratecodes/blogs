@@ -23,8 +23,9 @@ model AdminUser {
   role         AdminRole      @default(SUPER_ADMIN)
   profileImage String?
   designation  String?
-  bio          String?        @db.Text
-  isActive     Boolean        @default(true)
+  bio           String?        @db.Text
+  deskThemeMode String         @default("INHERIT") // "INHERIT" | "BRAND" | "DEFAULT"
+  isActive      Boolean        @default(true)
   lastLoginAt  DateTime?
   createdAt    DateTime             @default(now())
   updatedAt    DateTime             @updatedAt
@@ -112,6 +113,8 @@ model BrandSettings {
   fontDisplaySource     String   @default("GOOGLE")
   fontDisplayFamily     String   @default("Space Grotesk")
   fontDisplayUrl        String?
+  deskThemeDefault      String   @default("BRAND") // "BRAND" | "DEFAULT"
+  deskThemeLocked       Boolean  @default(false)
   updatedAt             DateTime @updatedAt
 }
 
@@ -407,4 +410,44 @@ model NotFoundLog {
 
   @@index([hitCount, lastSeenAt])
   @@index([lastSeenAt])
+}
+
+model CustomPage {
+  id                 String    @id @default(cuid())
+  title              String
+  slug               String    @unique
+  excerpt            String?   @db.Text
+  templateKey        String    @default("blank")
+  sections           Json      @default("[]")
+  isPublished        Boolean   @default(false)
+  publishedAt        DateTime?
+  deletedAt          DateTime?
+  seoMetaTitle       String?
+  seoMetaDescription String?   @db.Text
+  seoMetaKeywords    String?
+  seoCanonicalUrl    String?
+  seoOgImage         String?
+  seoOgImageAlt      String?
+  seoIsNoIndex       Boolean   @default(false)
+  seoJsonLdSchema    String?   @db.Text
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  @@index([isPublished, deletedAt, createdAt])
+  @@index([deletedAt, createdAt])
+}
+
+model SectionTemplate {
+  id          String   @id @default(cuid())
+  name        String
+  description String?
+  widgetType  String
+  category    String   @default("Custom")
+  blockJson   Json
+  createdById String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  @@index([widgetType, createdAt])
+  @@index([createdAt])
 }

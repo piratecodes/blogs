@@ -830,7 +830,7 @@ export default function ElementorBlockForm({
                     onChange={(url) => updateListItem("items", idx, { imageUrl: url })}
                     folder={`${folder}/logos`}
                     label="Partner Logo Image (Optional)"
-                    hint="Transparent PNG / SVG / WebP"
+                    hint="Transparent PNG or WebP"
                     defaultAspect={16 / 9}
                   />
                 </div>

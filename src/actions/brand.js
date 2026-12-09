@@ -10,6 +10,7 @@ import {
   sanitizeFontSource,
   sanitizeFontFamily,
   sanitizeFontCssUrl,
+  sanitizeDeskThemeDefault,
   BRAND_THEME_FALLBACK,
 } from "@/lib/brand-theme";
 import { cleanupReplacedCloudinaryUrls } from "@/lib/media-cleanup";
@@ -127,6 +128,11 @@ export async function updateBrandSettings(payload) {
         BRAND_THEME_FALLBACK.fontDisplayFamily
       ),
       fontDisplayUrl: safeFontDisplayUrl,
+      deskThemeDefault: sanitizeDeskThemeDefault(
+        payload.deskThemeDefault,
+        BRAND_THEME_FALLBACK.deskThemeDefault
+      ),
+      deskThemeLocked: Boolean(payload.deskThemeLocked),
     };
 
     const oldBrand = await prisma.brandSettings.findUnique({

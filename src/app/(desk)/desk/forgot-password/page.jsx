@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import Link from "next/link";
 import { motion } from "framer-motion";
 import {
-  Shield,
   Mail,
   ArrowLeft,
   ArrowRight,
@@ -13,6 +12,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { requestPasswordReset } from "@/actions/password-reset";
+import DeskBrandMark from "@/components/admin/shared/DeskBrandMark";
 import toast from "react-hot-toast";
 
 function formatCountdown(totalSeconds) {
@@ -73,18 +73,11 @@ export default function ForgotPasswordPage() {
         transition={{ duration: 0.4 }}
         className="w-full max-w-md rounded-3xl bg-surface-container-lowest/90 backdrop-blur-2xl border border-outline/15 p-8 shadow-2xl relative z-10 space-y-6"
       >
-        <div className="flex items-center gap-3">
-          <div className="w-11 h-11 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary">
-            <Shield className="w-5 h-5" />
-          </div>
-          <div>
-            <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-primary font-bold">
-              Credential Recovery
-            </p>
-            <h1 className="font-display text-xl font-extrabold text-on-surface">
-              Forgot Password
-            </h1>
-          </div>
+        <div className="space-y-1">
+          <DeskBrandMark variant="auth" subtitle="Credential Recovery" />
+          <h1 className="font-display text-sm font-bold text-on-surface-variant pt-1">
+            Reset Administrator Password
+          </h1>
         </div>
 
         {submittedMsg ? (

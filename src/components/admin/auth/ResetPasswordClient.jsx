@@ -4,7 +4,6 @@ import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { motion } from "framer-motion";
 import {
-  ShieldCheck,
   Lock,
   Timer,
   Loader2,
@@ -13,6 +12,7 @@ import {
   CheckCircle2,
 } from "lucide-react";
 import { completePasswordResetAction } from "@/actions/password-reset";
+import DeskBrandMark from "@/components/admin/shared/DeskBrandMark";
 import toast from "react-hot-toast";
 
 function computeRemainingSeconds(expiresAtIso) {
@@ -103,21 +103,11 @@ export default function ResetPasswordClient({
         className="w-full max-w-md rounded-3xl bg-surface-container-lowest/90 backdrop-blur-2xl border border-outline/15 p-8 shadow-2xl relative z-10 space-y-5"
       >
         <div className="flex items-start justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <div className="w-11 h-11 rounded-2xl bg-primary/15 border border-primary/30 flex items-center justify-center text-primary">
-              <ShieldCheck className="w-5 h-5" />
-            </div>
-            <div>
-              <p className="text-[10px] font-mono uppercase tracking-[0.2em] text-primary font-bold">
-                Single-Use Recovery
-              </p>
-              <h1 className="font-display text-xl font-extrabold text-on-surface">
-                Set New Password
-              </h1>
-              <p className="text-[11px] font-mono text-on-surface-variant">
-                Account: @{username}
-              </p>
-            </div>
+          <div className="space-y-1 min-w-0">
+            <DeskBrandMark variant="auth" subtitle="Single-Use Recovery" />
+            <p className="text-[11px] font-mono text-on-surface-variant pt-0.5">
+              Set new password for @{username}
+            </p>
           </div>
 
           <span

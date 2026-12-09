@@ -179,6 +179,36 @@ html.dark {
   --color-on-primary-container: #fff0eb;
 }
 
+/* Scoped Light/Public Brand Preview Canvas inside Dark Owner Desk */
+.brand-preview-scope {
+  --color-primary: var(--brand-primary);
+  --color-primary-container: var(--brand-primary-container);
+  --color-secondary: var(--brand-secondary);
+  --color-background: var(--brand-background);
+  --color-surface: var(--brand-background);
+  --color-on-background: var(--brand-on-surface);
+  --color-on-surface: var(--brand-on-surface);
+  --color-surface-tint: color-mix(in srgb, var(--brand-primary) 90%, white 10%);
+  --color-surface-bright: var(--brand-background);
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: color-mix(in srgb, var(--brand-background) 96%, var(--brand-on-surface) 4%);
+  --color-surface-container: color-mix(in srgb, var(--brand-background) 93%, var(--brand-on-surface) 7%);
+  --color-surface-container-high: color-mix(in srgb, var(--brand-background) 89%, var(--brand-on-surface) 11%);
+  --color-surface-container-highest: color-mix(in srgb, var(--brand-background) 85%, var(--brand-on-surface) 15%);
+  --color-surface-variant: color-mix(in srgb, var(--brand-background) 85%, var(--brand-on-surface) 15%);
+  --color-surface-dim: color-mix(in srgb, var(--brand-background) 80%, var(--brand-on-surface) 20%);
+  --color-on-surface-variant: color-mix(in srgb, var(--brand-on-surface) 74%, white 26%);
+  --color-outline: color-mix(in srgb, var(--brand-on-surface) 45%, white 55%);
+  --color-outline-variant: color-mix(in srgb, var(--brand-on-surface) 18%, white 82%);
+  --color-inverse-surface: var(--brand-on-surface);
+  --color-inverse-on-surface: var(--brand-background);
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #fff0eb;
+  background-color: var(--color-background);
+  color: var(--color-on-surface);
+  font-family: var(--brand-font-sans, var(--font-inter), ui-sans-serif, system-ui, sans-serif);
+}
+
 /* Jodit insight Content Unreset (Fixed for Tailwind Typography) */
 .insight-content h1,
 .insight-content h2,

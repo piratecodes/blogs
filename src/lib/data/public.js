@@ -28,6 +28,8 @@ const DEFAULT_BRAND = {
   fontDisplaySource: "GOOGLE",
   fontDisplayFamily: "Space Grotesk",
   fontDisplayUrl: null,
+  deskThemeDefault: "BRAND",
+  deskThemeLocked: false,
 };
 
 const DEFAULT_COMPANY = {
@@ -435,5 +437,52 @@ export async function getCachedSeoSettings() {
   } catch (error) {
     console.error("[Cache] SeoSettings fallback:", error?.message || error);
     return defaultSeo;
+  }
+}
+
+export async function getCachedPublishedCustomPages() {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("custom-pages");
+
+  try {
+    return await prisma.customPage.findMany({
+      where: { isPublished: true, deletedAt: null },
+      orderBy: [{ publishedAt: "desc" }, { createdAt: "desc" }],
+      select: {
+        id: true,
+        title: true,
+        slug: true,
+        excerpt: true,
+        publishedAt: true,
+        updatedAt: true,
+      },
+    });
+  } catch (error) {
+    console.error("[Cache] CustomPages fallback:", error?.message || error);
+    return [];
+  }
+}
+
+export async function getCachedCustomPageBySlug(slug) {
+  const cleanSlug = typeof slug === "string" ? slug.trim() : "";
+  if (!cleanSlug || cleanSlug.length > 150 || cleanSlug.startsWith("__")) {
+    return null;
+  }
+  return getCachedCustomPageBySlugInner(cleanSlug);
+}
+
+async function getCachedCustomPageBySlugInner(slug) {
+  "use cache";
+  cacheLife("minutes");
+  cacheTag("custom-pages", `custom-page-${slug}`);
+
+  try {
+    return await prisma.customPage.findFirst({
+      where: { slug, isPublished: true, deletedAt: null },
+    });
+  } catch (error) {
+    console.error(`[Cache] CustomPage(${slug}) fallback:`, error?.message || error);
+    return null;
   }
 }

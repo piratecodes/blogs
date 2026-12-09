@@ -16,21 +16,44 @@ async function main() {
   const seedPassword = process.env.SEED_ADMIN_PASSWORD || "SecurePassword123!";
   const passwordHash = await bcrypt.hash(seedPassword, 12);
 
-  const admin = await prisma.adminUser.upsert({
-    where: { username: seedUsername },
-    update: { passwordHash, email: seedEmail, role: "SUPER_ADMIN", isActive: true },
-    create: {
-      firstName: "Subham",
-      lastName: "Admin",
-      username: seedUsername,
-      email: seedEmail,
-      role: "SUPER_ADMIN",
-      designation: "Chief Architect",
-      bio: "Platform administrator and lead technical author.",
-      passwordHash,
-      isActive: true,
-    },
+  const forceAdminReset = process.env.SEED_FORCE_RESET === "true";
+  const existingAdminCount = await prisma.adminUser.count();
+  let admin = await prisma.adminUser.findFirst({
+    where: { OR: [{ username: seedUsername }, { email: seedEmail }] },
   });
+
+  const baseAdminData = {
+    firstName: "Subham",
+    lastName: "Admin",
+    username: seedUsername,
+    email: seedEmail,
+    role: "SUPER_ADMIN",
+    designation: "Chief Architect",
+    bio: "Platform administrator and lead technical author.",
+    passwordHash,
+    isActive: true,
+  };
+
+  if (existingAdminCount === 0) {
+    admin = await prisma.adminUser.create({ data: baseAdminData });
+    console.log(`Created initial SUPER_ADMIN (${admin.username}).`);
+  } else if (forceAdminReset) {
+    admin = admin
+      ? await prisma.adminUser.update({
+          where: { id: admin.id },
+          data: { passwordHash, email: seedEmail, role: "SUPER_ADMIN", isActive: true },
+        })
+      : await prisma.adminUser.create({ data: baseAdminData });
+    console.log(`Force-reset SUPER_ADMIN (${admin.username}).`);
+  } else {
+    if (!admin) {
+      admin = await prisma.adminUser.findFirst({
+        where: { isActive: true },
+        orderBy: { createdAt: "asc" },
+      });
+    }
+    console.log("Admin accounts already exist — skipping admin seed.");
+  }
 
   await prisma.brandSettings.upsert({
     where: { id: 1 },
@@ -155,7 +178,7 @@ async function main() {
         isFeatured: true,
         isPublished: true,
         categoryId: cat.id,
-        authorId: admin.id,
+        authorId: admin?.id || null,
         showNamecard: true,
         namecardId: card.id,
         faqs: [

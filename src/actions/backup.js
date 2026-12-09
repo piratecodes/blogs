@@ -23,6 +23,8 @@ export async function exportCmsBackup() {
       namecards,
       services,
       blogPosts,
+      customPages,
+      sectionTemplates,
       redirectRules,
     ] = await Promise.all([
       prisma.brandSettings.findUnique({ where: { id: 1 } }),
@@ -43,11 +45,18 @@ export async function exportCmsBackup() {
         orderBy: { createdAt: "desc" },
         include: { category: { select: { slug: true } } },
       }),
+      prisma.customPage.findMany({
+        where: { deletedAt: null },
+        orderBy: { createdAt: "desc" },
+      }),
+      prisma.sectionTemplate.findMany({
+        orderBy: { createdAt: "desc" },
+      }),
       prisma.redirectRule.findMany({ orderBy: { createdAt: "desc" } }),
     ]);
 
     const snapshot = {
-      schemaVersion: "1.0",
+      schemaVersion: "1.1",
       exportedAt: new Date().toISOString(),
       exportedAtIst: new Date().toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }),
       data: {
@@ -62,6 +71,8 @@ export async function exportCmsBackup() {
           ...rest,
           categorySlug: category?.slug || null,
         })),
+        customPages,
+        sectionTemplates,
         redirectRules,
       },
     };
@@ -70,7 +81,7 @@ export async function exportCmsBackup() {
       adminId: auth.userId,
       action: "CMS_BACKUP_EXPORT",
       entityType: "System",
-      summary: `Exported CMS JSON backup (${blogPosts.length} posts, ${services.length} services, ${pageConfigs.length} page configs)`,
+      summary: `Exported CMS JSON backup (${blogPosts.length} posts, ${services.length} services, ${customPages.length} custom pages, ${pageConfigs.length} page configs)`,
     });
 
     return {
@@ -79,6 +90,8 @@ export async function exportCmsBackup() {
       json: JSON.stringify(snapshot, null, 2),
       counts: {
         pages: pageConfigs.length,
+        customPages: customPages.length,
+        sectionTemplates: sectionTemplates.length,
         categories: categories.length,
         services: services.length,
         posts: blogPosts.length,
@@ -111,6 +124,8 @@ export async function importCmsBackup(rawJson) {
 
     let restoredCounts = {
       pages: 0,
+      customPages: 0,
+      sectionTemplates: 0,
       categories: 0,
       services: 0,
       posts: 0,
@@ -248,6 +263,44 @@ export async function importCmsBackup(rawJson) {
       }
     }
 
+    if (Array.isArray(d.customPages)) {
+      for (const cp of d.customPages) {
+        if (!cp?.slug || !cp?.title) continue;
+        const { id: _id, createdAt: _c, updatedAt: _u, ...cpFields } = cp;
+        await prisma.customPage.upsert({
+          where: { slug: cp.slug },
+          update: { ...cpFields, deletedAt: null },
+          create: { ...cpFields, deletedAt: null },
+        });
+        restoredCounts.customPages++;
+      }
+    }
+
+    if (Array.isArray(d.sectionTemplates)) {
+      for (const tpl of d.sectionTemplates) {
+        if (!tpl?.name || !tpl?.blockJson) continue;
+        const {
+          id,
+          createdAt: _c,
+          updatedAt: _u,
+          createdById: _cid,
+          ...tplFields
+        } = tpl;
+        if (id) {
+          await prisma.sectionTemplate.upsert({
+            where: { id },
+            update: { ...tplFields, createdById: auth.userId },
+            create: { id, ...tplFields, createdById: auth.userId },
+          });
+        } else {
+          await prisma.sectionTemplate.create({
+            data: { ...tplFields, createdById: auth.userId },
+          });
+        }
+        restoredCounts.sectionTemplates++;
+      }
+    }
+
     if (Array.isArray(d.redirectRules)) {
       for (const r of d.redirectRules) {
         if (!r?.sourcePath || !r?.destinationUrl) continue;
@@ -262,9 +315,16 @@ export async function importCmsBackup(rawJson) {
     }
 
     invalidateRedirectCache();
-    ["brand", "company", "seo", "pages", "categories", "services", "blogs"].forEach(
-      (tag) => updateTag(tag)
-    );
+    [
+      "brand",
+      "company",
+      "seo",
+      "pages",
+      "custom-pages",
+      "categories",
+      "services",
+      "blogs",
+    ].forEach((tag) => updateTag(tag));
     revalidatePath("/", "layout");
 
     await logAdminActivity({

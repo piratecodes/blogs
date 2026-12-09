@@ -1,10 +1,15 @@
 "use client";
 
 import { useState, useEffect } from "react";
-import { Palette, Save, RotateCcw, Loader2, Sparkles } from "lucide-react";
+import { useRouter } from "next/navigation";
+import { Palette, Save, RotateCcw, Loader2, Sparkles, Eye, Shield } from "lucide-react";
 import DeskPageHero from "@/components/admin/layout/DeskPageHero";
 import CroppedImageUploader from "@/components/admin/shared/CroppedImageUploader";
 import BrandTypographySection from "@/components/admin/brand/BrandTypographySection";
+import BrandShowcasePreviewModal from "@/components/admin/shared/BrandShowcasePreviewModal";
+import DeskThemeToggle from "@/components/admin/shared/DeskThemeToggle";
+import { useDeskTheme } from "@/components/admin/layout/DeskThemeContext";
+import { getBrandFaviconPath } from "@/lib/brand-theme";
 import ToggleSwitch from "@/components/shared/ToggleSwitch";
 import { updateBrandSettings } from "@/actions/brand";
 import {
@@ -55,6 +60,8 @@ const COLOR_FIELDS = [
 ];
 
 export default function BrandStudioClient({ initialBrand }) {
+  const router = useRouter();
+  const { setLiveBrand } = useDeskTheme();
   const [form, setForm] = useState({
     brandName: initialBrand?.brandName || "Studio Brand",
     brandTagline: initialBrand?.brandTagline || "",
@@ -80,15 +87,23 @@ export default function BrandStudioClient({ initialBrand }) {
     fontDisplaySource: initialBrand?.fontDisplaySource || "GOOGLE",
     fontDisplayFamily: initialBrand?.fontDisplayFamily || "Space Grotesk",
     fontDisplayUrl: initialBrand?.fontDisplayUrl || "",
+    deskThemeDefault: initialBrand?.deskThemeDefault || "BRAND",
+    deskThemeLocked: Boolean(initialBrand?.deskThemeLocked),
   });
 
   const [saving, setSaving] = useState(false);
+  const [showShowcase, setShowShowcase] = useState(false);
+
+  useEffect(() => {
+    setLiveBrand(form);
+  }, [form, setLiveBrand]);
 
   useEffect(() => {
     return () => {
+      setLiveBrand(null);
       flushPendingUploads({ background: true });
     };
-  }, []);
+  }, [setLiveBrand]);
 
   const handleSave = async (e) => {
     e.preventDefault();
@@ -97,6 +112,15 @@ export default function BrandStudioClient({ initialBrand }) {
       const res = await updateBrandSettings(form);
       if (res.success) {
         commitAndFlushPendingUploads(form);
+        if (typeof document !== "undefined") {
+          const nextIconHref = `${getBrandFaviconPath(res.brand)}&t=${Date.now()}`;
+          document
+            .querySelectorAll('link[rel="icon"], link[rel="shortcut icon"]')
+            .forEach((el) => {
+              el.setAttribute("href", nextIconHref);
+            });
+        }
+        router.refresh();
         toast.success("Brand identity, favicon & 5 colors saved!");
       } else {
         toast.error(res.error || "Failed to save");
@@ -115,14 +139,24 @@ export default function BrandStudioClient({ initialBrand }) {
         description="Configure your Brand Logo (with adjustable dimensions), .ico Favicon, and modular 5 Main Brand Colors overriding globals.css."
         iconNode={<Palette className="w-6 h-6 text-primary" />}
         actions={
-          <button
-            type="submit"
-            disabled={saving}
-            className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-display font-bold uppercase tracking-wider hover:bg-primary-container transition-colors"
-          >
-            {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
-            Save Brand Setup
-          </button>
+          <div className="flex flex-wrap items-center gap-2">
+            <button
+              type="button"
+              onClick={() => setShowShowcase(true)}
+              className="inline-flex items-center gap-2 px-4 py-2.5 rounded-xl bg-surface-container border border-outline/20 text-xs font-display font-bold uppercase tracking-wider text-on-surface hover:border-primary/40 hover:text-primary transition-colors cursor-pointer"
+            >
+              <Eye className="w-4 h-4 text-primary" />
+              Showcase Preview
+            </button>
+            <button
+              type="submit"
+              disabled={saving}
+              className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-primary text-on-primary text-xs font-display font-bold uppercase tracking-wider hover:bg-primary-container transition-colors cursor-pointer"
+            >
+              {saving ? <Loader2 className="w-4 h-4 animate-spin" /> : <Save className="w-4 h-4" />}
+              Save Brand Setup
+            </button>
+          </div>
         }
       />
 
@@ -343,9 +377,72 @@ export default function BrandStudioClient({ initialBrand }) {
             </div>
           ))}
         </div>
+
+        {/* Super Admin Workspace Desk Theme Policy */}
+        <div className="rounded-2xl bg-surface-container/60 border border-outline/15 p-4 flex flex-col lg:flex-row lg:items-center justify-between gap-4">
+          <div className="space-y-1">
+            <p className="text-xs font-bold text-on-surface flex items-center gap-2">
+              <Shield className="w-4 h-4 text-primary" />
+              Owner Desk Theme Policy (Super Admin Authority)
+            </p>
+            <p className="text-[11px] text-on-surface-variant">
+              Sets the workspace default for Desk login &amp; team members. When unlocked, each admin can save a personal override on their account.
+            </p>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-4 shrink-0">
+            <div
+              role="group"
+              aria-label="Workspace Default Desk Theme"
+              className="inline-flex items-center p-1 rounded-xl bg-surface-container-lowest border border-outline/20"
+            >
+              <button
+                type="button"
+                onClick={() => setForm((prev) => ({ ...prev, deskThemeDefault: "BRAND" }))}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  form.deskThemeDefault !== "DEFAULT"
+                    ? "bg-primary text-on-primary shadow-sm"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <Sparkles className="w-3.5 h-3.5" />
+                Brand Optimised
+              </button>
+              <button
+                type="button"
+                onClick={() => setForm((prev) => ({ ...prev, deskThemeDefault: "DEFAULT" }))}
+                className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-xs font-semibold transition-colors cursor-pointer ${
+                  form.deskThemeDefault === "DEFAULT"
+                    ? "bg-surface-container-highest text-on-surface shadow-sm"
+                    : "text-on-surface-variant hover:text-on-surface"
+                }`}
+              >
+                <Palette className="w-3.5 h-3.5" />
+                Default Terminal
+              </button>
+            </div>
+
+            <ToggleSwitch
+              checked={Boolean(form.deskThemeLocked)}
+              onChange={(val) => setForm((prev) => ({ ...prev, deskThemeLocked: val }))}
+              label="Lock Team UI"
+              size="sm"
+            />
+          </div>
+        </div>
       </div>
 
       <BrandTypographySection form={form} setForm={setForm} />
+
+      <BrandShowcasePreviewModal
+        isOpen={showShowcase}
+        onClose={() => setShowShowcase(false)}
+        title="Live Brand Colors & Typography Showcase"
+        previewType="brandShowcase"
+        brandOverride={form}
+        isUnpublished={false}
+        liveHref="/"
+      />
     </form>
   );
 }

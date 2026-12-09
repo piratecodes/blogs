@@ -19,7 +19,7 @@ async function AuthenticatedShell({ children }) {
   }
 
   return (
-    <SidebarProvider>
+    <SidebarProvider brand={brand} user={user}>
       <div className="min-h-screen flex bg-background text-on-background">
         <DeskSidebar user={user} brand={brand} />
         <div className="flex-1 flex flex-col min-w-0">

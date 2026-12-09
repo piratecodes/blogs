@@ -43,40 +43,61 @@ export function extractCloudinaryUrls(input) {
 
 export async function isMediaUrlInUse(url) {
   if (!url || typeof url !== "string") return false;
-  const [postHit, svcHit, catHit, cardHit, adminHit, brandHit, pageHit] =
-    await Promise.all([
-      prisma.blogPost.count({
-        where: { OR: [{ coverImage: url }, { seoOgImage: url }, { content: { contains: url } }] },
-      }),
-      prisma.service.count({
-        where: {
-          OR: [{ imageUrl: url }, { seoOgImage: url }, { detailContent: { contains: url } }],
-        },
-      }),
-      prisma.category.count({
-        where: { OR: [{ coverImage: url }, { seoOgImage: url }] },
-      }),
-      prisma.namecard.count({ where: { imageUrl: url } }),
-      prisma.adminUser.count({ where: { profileImage: url } }),
-      prisma.brandSettings.count({
-        where: {
-          OR: [
-            { logoUrl: url },
-            { faviconUrl: url },
-            { appleTouchIconUrl: url },
-            { ogDefaultImage: url },
-            { fontBodyUrl: url },
-            { fontDisplayUrl: url },
-          ],
-        },
-      }),
-      prisma.pageConfig.findMany({ select: { seoOgImage: true, sections: true } }),
-    ]);
+  const [
+    postHit,
+    svcHit,
+    catHit,
+    cardHit,
+    adminHit,
+    brandHit,
+    pageHit,
+    customPageHit,
+    templateHit,
+  ] = await Promise.all([
+    prisma.blogPost.count({
+      where: { OR: [{ coverImage: url }, { seoOgImage: url }, { content: { contains: url } }] },
+    }),
+    prisma.service.count({
+      where: {
+        OR: [{ imageUrl: url }, { seoOgImage: url }, { detailContent: { contains: url } }],
+      },
+    }),
+    prisma.category.count({
+      where: { OR: [{ coverImage: url }, { seoOgImage: url }] },
+    }),
+    prisma.namecard.count({ where: { imageUrl: url } }),
+    prisma.adminUser.count({ where: { profileImage: url } }),
+    prisma.brandSettings.count({
+      where: {
+        OR: [
+          { logoUrl: url },
+          { faviconUrl: url },
+          { appleTouchIconUrl: url },
+          { ogDefaultImage: url },
+          { fontBodyUrl: url },
+          { fontDisplayUrl: url },
+        ],
+      },
+    }),
+    prisma.pageConfig.findMany({ select: { seoOgImage: true, sections: true } }),
+    prisma.customPage.findMany({ select: { seoOgImage: true, sections: true } }),
+    prisma.sectionTemplate.findMany({ select: { blockJson: true } }),
+  ]);
 
   const usedInPages = pageHit.some(
     (p) =>
       p.seoOgImage === url ||
       (p.sections && JSON.stringify(p.sections).includes(url))
+  );
+
+  const usedInCustomPages = customPageHit.some(
+    (cp) =>
+      cp.seoOgImage === url ||
+      (cp.sections && JSON.stringify(cp.sections).includes(url))
+  );
+
+  const usedInTemplates = templateHit.some(
+    (t) => t.blockJson && JSON.stringify(t.blockJson).includes(url)
   );
 
   return (
@@ -86,7 +107,9 @@ export async function isMediaUrlInUse(url) {
     cardHit > 0 ||
     adminHit > 0 ||
     brandHit > 0 ||
-    usedInPages
+    usedInPages ||
+    usedInCustomPages ||
+    usedInTemplates
   );
 }
 
