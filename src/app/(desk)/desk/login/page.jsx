@@ -11,6 +11,8 @@ import {
   Loader2,
   Timer,
   AlertTriangle,
+  Eye,
+  EyeOff,
 } from "lucide-react";
 import { login, getLoginSecurityStatus } from "@/actions/auth";
 import DeskBrandMark from "@/components/admin/shared/DeskBrandMark";
@@ -28,6 +30,7 @@ function formatCountdown(totalSeconds) {
 export default function DeskLoginPage() {
   const router = useRouter();
   const [loading, setLoading] = useState(false);
+  const [showPassword, setShowPassword] = useState(false);
   const [attemptsMade, setAttemptsMade] = useState(0);
   const [maxAttempts, setMaxAttempts] = useState(5);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
@@ -168,14 +171,27 @@ export default function DeskLoginPage() {
             <div className="relative">
               <Lock className="w-4 h-4 text-on-surface-variant absolute left-3.5 top-1/2 -translate-y-1/2" />
               <input
-                type="password"
+                type={showPassword ? "text" : "password"}
                 name="password"
                 required
                 disabled={isLocked}
                 autoComplete="current-password"
                 placeholder="••••••••"
-                className="w-full pl-10 pr-4 py-3 rounded-xl bg-surface-container border border-outline/20 text-sm text-on-surface focus:border-primary focus:outline-none disabled:opacity-60"
+                className="w-full pl-10 pr-10 py-3 rounded-xl bg-surface-container border border-outline/20 text-sm text-on-surface focus:border-primary focus:outline-none disabled:opacity-60"
               />
+              <button
+                type="button"
+                onClick={() => setShowPassword((prev) => !prev)}
+                disabled={isLocked}
+                aria-label={showPassword ? "Hide password" : "Show password"}
+                className="absolute right-3 top-1/2 -translate-y-1/2 text-on-surface-variant hover:text-on-surface disabled:opacity-40 cursor-pointer"
+              >
+                {showPassword ? (
+                  <EyeOff className="w-4 h-4" />
+                ) : (
+                  <Eye className="w-4 h-4" />
+                )}
+              </button>
             </div>
           </div>
 
