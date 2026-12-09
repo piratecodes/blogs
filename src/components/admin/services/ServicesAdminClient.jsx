@@ -37,6 +37,10 @@ import {
   bulkUpdateServices,
 } from "@/actions/services";
 import { buildPageAutoGraph } from "@/lib/seo/schema";
+import {
+  commitAndFlushPendingUploads,
+  flushPendingUploads,
+} from "@/lib/client-media";
 import toast from "react-hot-toast";
 
 const JoditEditor = dynamic(() => import("jodit-react"), { ssr: false });
@@ -59,6 +63,12 @@ export default function ServicesAdminClient({ initialServices }) {
   useEffect(() => {
     setSelectedIds([]);
   }, [viewMode]);
+
+  useEffect(() => {
+    return () => {
+      flushPendingUploads({ background: true });
+    };
+  }, []);
 
   const joditConfig = useMemo(
     () =>
@@ -133,6 +143,7 @@ export default function ServicesAdminClient({ initialServices }) {
     try {
       const res = await upsertService(editing);
       if (res.success) {
+        commitAndFlushPendingUploads(editing);
         setServices((prev) => {
           const exists = prev.some((s) => s.id === res.service.id);
           return exists
@@ -527,7 +538,10 @@ export default function ServicesAdminClient({ initialServices }) {
               <button
                 type="button"
                 disabled={saving}
-                onClick={() => setEditing(null)}
+                onClick={() => {
+                  flushPendingUploads();
+                  setEditing(null);
+                }}
                 className="p-2 rounded-xl hover:bg-surface-container-high text-on-surface-variant disabled:opacity-40"
               >
                 <X className="w-5 h-5" />

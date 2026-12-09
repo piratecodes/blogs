@@ -1,4 +1,5 @@
 import toast from "react-hot-toast";
+import { trackPendingUpload } from "@/lib/client-media";
 
 export function createJoditConfig({
   folder = "editor",
@@ -28,6 +29,9 @@ export function createJoditConfig({
         return resp?.error || "Image upload failed";
       },
       process(resp) {
+        if (Array.isArray(resp?.data?.files)) {
+          resp.data.files.forEach(trackPendingUpload);
+        }
         return (
           resp?.data || {
             files: [],

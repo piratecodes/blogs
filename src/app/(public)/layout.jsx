@@ -1,6 +1,6 @@
 import { Inter, Space_Grotesk } from "next/font/google";
 import "@/styles/globals.css";
-import "@splidejs/react-splide/css/core";
+import "@splidejs/react-splide/css";
 import Script from "next/script";
 import NextTopLoader from "nextjs-toploader";
 import { Toaster } from "react-hot-toast";

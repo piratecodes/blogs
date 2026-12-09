@@ -1,12 +1,16 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { Palette, Save, RotateCcw, Loader2, Sparkles } from "lucide-react";
 import DeskPageHero from "@/components/admin/layout/DeskPageHero";
 import CroppedImageUploader from "@/components/admin/shared/CroppedImageUploader";
 import BrandTypographySection from "@/components/admin/brand/BrandTypographySection";
 import ToggleSwitch from "@/components/shared/ToggleSwitch";
 import { updateBrandSettings } from "@/actions/brand";
+import {
+  commitAndFlushPendingUploads,
+  flushPendingUploads,
+} from "@/lib/client-media";
 import toast from "react-hot-toast";
 
 const DEFAULT_COLORS = {
@@ -80,12 +84,19 @@ export default function BrandStudioClient({ initialBrand }) {
 
   const [saving, setSaving] = useState(false);
 
+  useEffect(() => {
+    return () => {
+      flushPendingUploads({ background: true });
+    };
+  }, []);
+
   const handleSave = async (e) => {
     e.preventDefault();
     setSaving(true);
     try {
       const res = await updateBrandSettings(form);
       if (res.success) {
+        commitAndFlushPendingUploads(form);
         toast.success("Brand identity, favicon & 5 colors saved!");
       } else {
         toast.error(res.error || "Failed to save");

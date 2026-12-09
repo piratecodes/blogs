@@ -6,6 +6,10 @@ import { Loader2, Save, X, UserCog } from "lucide-react";
 import CroppedImageUploader from "./CroppedImageUploader";
 import { updateProfile } from "@/actions/auth";
 import { updateAdminUser } from "@/actions/admins";
+import {
+  commitAndFlushPendingUploads,
+  flushPendingUploads,
+} from "@/lib/client-media";
 import toast from "react-hot-toast";
 
 export default function ProfileEditModal({
@@ -61,6 +65,7 @@ export default function ProfileEditModal({
         mode === "admin" ? await updateAdminUser(fd) : await updateProfile(fd);
 
       if (res.success) {
+        commitAndFlushPendingUploads(form.profileImage);
         toast.success(
           mode === "admin"
             ? `Updated profile for ${form.firstName}`
@@ -96,7 +101,10 @@ export default function ProfileEditModal({
           </div>
           <button
             type="button"
-            onClick={onClose}
+            onClick={() => {
+              flushPendingUploads();
+              onClose();
+            }}
             className="p-2 rounded-xl hover:bg-surface-container-high text-on-surface-variant"
             aria-label="Close modal"
           >
@@ -211,7 +219,10 @@ export default function ProfileEditModal({
           <div className="flex justify-end gap-2 pt-2 border-t border-outline/10">
             <button
               type="button"
-              onClick={onClose}
+              onClick={() => {
+                flushPendingUploads();
+                onClose();
+              }}
               className="px-4 py-2.5 rounded-xl bg-surface-container-high text-xs font-semibold text-on-surface"
             >
               Cancel

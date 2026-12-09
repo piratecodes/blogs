@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminSession, verifyAdminWriteSession } from "@/actions/auth";
 import { PERMISSIONS } from "@/lib/rbac";
 import { logAdminActivity } from "@/lib/activity";
 import { computeMd5 } from "@/lib/seo/md5";
@@ -20,7 +20,7 @@ export async function getSeoSettingsAdmin() {
 }
 
 export async function updateSeoSettings(payload) {
-  const auth = await verifyAdminSession(PERMISSIONS.SEO_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SEO_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {

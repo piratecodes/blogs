@@ -3,7 +3,7 @@
 import { headers } from "next/headers";
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminSession, verifyAdminWriteSession } from "@/actions/auth";
 import { PERMISSIONS } from "@/lib/rbac";
 import { logAdminActivity } from "@/lib/activity";
 import {
@@ -11,10 +11,11 @@ import {
   destroyCloudinaryImage,
 } from "@/lib/cloudinary";
 import { validateUploadedFile } from "@/lib/upload-validation";
+import { isMediaUrlInUse } from "@/lib/media-cleanup";
 
 export async function uploadMedia(formData) {
   try {
-    const auth = await verifyAdminSession(PERMISSIONS.MEDIA_UPLOAD_USE);
+    const auth = await verifyAdminWriteSession(PERMISSIONS.MEDIA_UPLOAD_USE);
     if (!auth) {
       return { success: false, error: "Unauthorized. Admin session required." };
     }
@@ -74,7 +75,6 @@ export async function uploadMedia(formData) {
       },
     });
 
-    revalidatePath("/desk/media");
     return { success: true, url: meta.url, asset };
   } catch (error) {
     console.error("Failed to upload media:", error);
@@ -84,7 +84,7 @@ export async function uploadMedia(formData) {
 
 export async function uploadBrandFont(formData) {
   try {
-    const auth = await verifyAdminSession(PERMISSIONS.BRAND_MANAGE);
+    const auth = await verifyAdminWriteSession(PERMISSIONS.BRAND_MANAGE);
     if (!auth) {
       return { success: false, error: "Unauthorized. Admin session required." };
     }
@@ -130,7 +130,6 @@ export async function uploadBrandFont(formData) {
       },
     });
 
-    revalidatePath("/desk/media");
     return { success: true, url: meta.url, asset };
   } catch (error) {
     console.error("Failed to upload font:", error);
@@ -192,7 +191,7 @@ export async function getMediaAssetsAdmin({
 }
 
 export async function syncExistingMediaFromDb() {
-  const auth = await verifyAdminSession(PERMISSIONS.MEDIA_LIBRARY_VIEW);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.MEDIA_LIBRARY_VIEW);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -296,57 +295,8 @@ export async function syncExistingMediaFromDb() {
   }
 }
 
-async function isMediaUrlInUse(url) {
-  if (!url || typeof url !== "string") return false;
-  const [postHit, svcHit, catHit, cardHit, adminHit, brandHit, pageHit] =
-    await Promise.all([
-      prisma.blogPost.count({
-        where: { OR: [{ coverImage: url }, { content: { contains: url } }] },
-      }),
-      prisma.service.count({
-        where: {
-          OR: [{ imageUrl: url }, { seoOgImage: url }, { detailContent: { contains: url } }],
-        },
-      }),
-      prisma.category.count({
-        where: { OR: [{ coverImage: url }, { seoOgImage: url }] },
-      }),
-      prisma.namecard.count({ where: { imageUrl: url } }),
-      prisma.adminUser.count({ where: { profileImage: url } }),
-      prisma.brandSettings.count({
-        where: {
-          OR: [
-            { logoUrl: url },
-            { faviconUrl: url },
-            { appleTouchIconUrl: url },
-            { ogDefaultImage: url },
-            { fontBodyUrl: url },
-            { fontDisplayUrl: url },
-          ],
-        },
-      }),
-      prisma.pageConfig.findMany({ select: { seoOgImage: true, sections: true } }),
-    ]);
-
-  const usedInPages = pageHit.some(
-    (p) =>
-      p.seoOgImage === url ||
-      (p.sections && JSON.stringify(p.sections).includes(url))
-  );
-
-  return (
-    postHit > 0 ||
-    svcHit > 0 ||
-    catHit > 0 ||
-    cardHit > 0 ||
-    adminHit > 0 ||
-    brandHit > 0 ||
-    usedInPages
-  );
-}
-
 export async function updateMediaAssetMeta(id, { alt, filename }) {
-  const auth = await verifyAdminSession(PERMISSIONS.MEDIA_LIBRARY_VIEW);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.MEDIA_LIBRARY_VIEW);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -449,7 +399,7 @@ export async function getMediaAssetUsage(url) {
 }
 
 export async function deleteMediaAsset(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.MEDIA_DELETE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.MEDIA_DELETE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -493,7 +443,7 @@ export async function deleteMediaAsset(id) {
 }
 
 export async function deleteMediaFiles(urls) {
-  const auth = await verifyAdminSession(PERMISSIONS.MEDIA_DELETE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.MEDIA_DELETE);
   if (!auth) return { success: false, error: "Unauthorized" };
   if (!urls || urls.length === 0) return { success: true };
 

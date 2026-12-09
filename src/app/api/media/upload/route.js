@@ -1,14 +1,13 @@
 import { NextResponse } from "next/server";
-import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminWriteSession } from "@/actions/auth";
 import { PERMISSIONS } from "@/lib/rbac";
 import { uploadToCloudinaryWithMeta } from "@/lib/cloudinary";
 import { validateUploadedFile } from "@/lib/upload-validation";
 
 export async function POST(request) {
   try {
-    const auth = await verifyAdminSession(PERMISSIONS.MEDIA_UPLOAD_USE);
+    const auth = await verifyAdminWriteSession(PERMISSIONS.MEDIA_UPLOAD_USE);
     if (!auth) {
       return NextResponse.json(
         {
@@ -21,14 +20,20 @@ export async function POST(request) {
     }
 
     const { searchParams } = new URL(request.url);
-    const rawFolder = searchParams.get("folder") || "editor";
+    const allowVideo = searchParams.get("allowVideo") === "1";
+    const allowIco = searchParams.get("allowIco") === "1";
+
+    const formData = await request.formData();
+    const rawFolder =
+      searchParams.get("folder") ||
+      formData.get("folder")?.toString() ||
+      "editor";
     const folder =
       rawFolder
         .trim()
         .replace(/[^a-zA-Z0-9/_-]/g, "")
         .replace(/^\/+|\/+$/g, "") || "editor";
 
-    const formData = await request.formData();
     const requestHost = request.headers.get("host") || "";
 
     const files = [];
@@ -42,8 +47,8 @@ export async function POST(request) {
       return NextResponse.json(
         {
           success: false,
-          error: "No image file provided",
-          data: { messages: ["No image file provided"] },
+          error: "No file provided",
+          data: { messages: ["No file provided"] },
         },
         { status: 400 }
       );
@@ -61,11 +66,14 @@ export async function POST(request) {
     }
 
     const uploadedUrls = [];
+    const uploadedAssets = [];
+    const isImages = [];
+
     for (const file of files) {
       const buffer = Buffer.from(await file.arrayBuffer());
       const validation = validateUploadedFile(file, buffer, {
-        allowVideo: false,
-        allowIco: false,
+        allowVideo,
+        allowIco,
       });
       if (!validation.valid) {
         return NextResponse.json(
@@ -82,7 +90,7 @@ export async function POST(request) {
       const dataUri = `data:${validation.detectedMime};base64,${base64Str}`;
       const meta = await uploadToCloudinaryWithMeta(dataUri, folder, requestHost);
 
-      await prisma.mediaAsset.upsert({
+      const asset = await prisma.mediaAsset.upsert({
         where: { url: meta.url },
         update: {
           publicId: meta.publicId,
@@ -110,25 +118,28 @@ export async function POST(request) {
       });
 
       uploadedUrls.push(meta.url);
+      uploadedAssets.push(asset);
+      isImages.push(meta.resourceType !== "video");
     }
-
-    revalidatePath("/desk/media");
 
     return NextResponse.json({
       success: true,
+      url: uploadedUrls[0],
+      asset: uploadedAssets[0],
+      assets: uploadedAssets,
       data: {
         files: uploadedUrls,
-        isImages: uploadedUrls.map(() => true),
+        isImages,
         baseurl: "",
         messages: [],
       },
     });
   } catch (error) {
-    console.error("Jodit image upload failed:", error);
+    console.error("Media upload API failed:", error);
     return NextResponse.json(
       {
         success: false,
-        error: "Media upload failed",
+        error: error?.message || "Media upload failed",
         data: { messages: ["Media upload failed"] },
       },
       { status: 500 }

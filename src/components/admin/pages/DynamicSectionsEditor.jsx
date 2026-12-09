@@ -24,6 +24,10 @@ import {
   createBlockFromType,
   resolveWidgetType,
 } from "@/lib/elementor-schema";
+import {
+  extractCloudinaryClientUrls,
+  cleanupUnusedCloudinaryClient,
+} from "@/lib/client-media";
 
 const VIEWPORT_WIDTH = {
   desktop: "w-full",
@@ -85,6 +89,9 @@ export default function DynamicSectionsEditor({
 
   const removeSection = (idx) => {
     const removed = list[idx];
+    if (removed) {
+      cleanupUnusedCloudinaryClient(extractCloudinaryClientUrls(removed));
+    }
     const next = list.filter((_, i) => i !== idx);
     onChange(next);
     if (removed?.id === activeId) {

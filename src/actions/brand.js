@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminSession, verifyAdminWriteSession } from "@/actions/auth";
 import { PERMISSIONS } from "@/lib/rbac";
 import { logAdminActivity } from "@/lib/activity";
 import { sanitizeAdminStoredUrl } from "@/lib/url-validation";
@@ -12,6 +12,7 @@ import {
   sanitizeFontCssUrl,
   BRAND_THEME_FALLBACK,
 } from "@/lib/brand-theme";
+import { cleanupReplacedCloudinaryUrls } from "@/lib/media-cleanup";
 import { updateTag, revalidatePath } from "next/cache";
 
 export async function getBrandSettingsAdmin() {
@@ -27,7 +28,7 @@ export async function getBrandSettingsAdmin() {
 }
 
 export async function updateBrandSettings(payload) {
-  const auth = await verifyAdminSession(PERMISSIONS.BRAND_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.BRAND_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -128,11 +129,34 @@ export async function updateBrandSettings(payload) {
       fontDisplayUrl: safeFontDisplayUrl,
     };
 
+    const oldBrand = await prisma.brandSettings.findUnique({
+      where: { id: 1 },
+      select: {
+        logoUrl: true,
+        faviconUrl: true,
+        appleTouchIconUrl: true,
+        ogDefaultImage: true,
+        fontBodyUrl: true,
+        fontDisplayUrl: true,
+      },
+    });
+
     const brand = await prisma.brandSettings.upsert({
       where: { id: 1 },
       update: data,
       create: { id: 1, ...data },
     });
+
+    if (oldBrand) {
+      await cleanupReplacedCloudinaryUrls(oldBrand, {
+        logoUrl: brand.logoUrl,
+        faviconUrl: brand.faviconUrl,
+        appleTouchIconUrl: brand.appleTouchIconUrl,
+        ogDefaultImage: brand.ogDefaultImage,
+        fontBodyUrl: brand.fontBodyUrl,
+        fontDisplayUrl: brand.fontDisplayUrl,
+      });
+    }
 
     await logAdminActivity({
       adminId: auth.userId,

@@ -1,10 +1,15 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminSession, verifyAdminWriteSession } from "@/actions/auth";
 import { PERMISSIONS } from "@/lib/rbac";
 import { logAdminActivity } from "@/lib/activity";
 import { createAutoRedirect } from "@/lib/redirects";
+import {
+  cleanupReplacedCloudinaryUrls,
+  cleanupUnusedCloudinaryUrls,
+  extractCloudinaryUrls,
+} from "@/lib/media-cleanup";
 import { updateTag, revalidatePath } from "next/cache";
 
 export async function getCategoriesAdmin() {
@@ -20,7 +25,7 @@ export async function getCategoriesAdmin() {
 }
 
 export async function upsertCategory(data) {
-  const auth = await verifyAdminSession(PERMISSIONS.CATEGORIES_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.CATEGORIES_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -69,6 +74,13 @@ export async function upsertCategory(data) {
       ? await prisma.category.update({ where: { id: data.id }, data: payload })
       : await prisma.category.create({ data: payload });
 
+    if (oldCat) {
+      await cleanupReplacedCloudinaryUrls(
+        [oldCat.coverImage, oldCat.seoOgImage],
+        [category.coverImage, category.seoOgImage]
+      );
+    }
+
     if (
       oldCat?.isActive &&
       !oldCat.deletedAt &&
@@ -114,7 +126,7 @@ export async function upsertCategory(data) {
 }
 
 export async function deleteCategory(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.CATEGORIES_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.CATEGORIES_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -163,7 +175,7 @@ export async function deleteCategory(id) {
 }
 
 export async function restoreCategory(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.CATEGORIES_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.CATEGORIES_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -204,7 +216,7 @@ export async function restoreCategory(id) {
 }
 
 export async function permanentlyDeleteCategory(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.CATEGORIES_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.CATEGORIES_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -219,6 +231,10 @@ export async function permanentlyDeleteCategory(id) {
     }
 
     const cat = await prisma.category.delete({ where: { id } });
+
+    await cleanupUnusedCloudinaryUrls(
+      extractCloudinaryUrls([cat.coverImage, cat.seoOgImage])
+    );
 
     await logAdminActivity({
       adminId: auth.userId,

@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import HeroMediaUploader from "@/components/admin/shared/HeroMediaUploader";
 import ToggleSwitch from "@/components/shared/ToggleSwitch";
+import { cleanupUnusedCloudinaryClient } from "@/lib/client-media";
 
 const HERO_MODES = [
   { id: "single", label: "Single Hero", icon: LayoutTemplate },
@@ -73,6 +74,8 @@ export default function LandingHeroEditor({ hero = {}, onChange }) {
   };
 
   const removeSlide = (idx) => {
+    const removed = slides[idx];
+    cleanupUnusedCloudinaryClient([removed?.mediaUrl, removed?.mobileMediaUrl]);
     onChange({
       ...hero,
       slides: slides.filter((_, i) => i !== idx),

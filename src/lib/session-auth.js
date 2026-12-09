@@ -11,6 +11,7 @@ import { logAdminActivity } from "@/lib/activity";
 export const ACCESS_TTL_SEC = 60 * 15;
 export const REFRESH_TTL_SEC = 60 * 60 * 24 * 7;
 const ROTATION_GRACE_MS = 20 * 1000;
+const ACCESS_TOKEN_GRACE_MS = 5 * 1000;
 
 export function hashRefreshToken(rawToken) {
   return crypto
@@ -71,7 +72,13 @@ export async function createAdminSessionTokens({
   });
 
   const accessToken = await signJwtToken(
-    { userId, sid: sessionId, type: "access" },
+    {
+      userId,
+      sid: sessionId,
+      ver: 0,
+      jti: crypto.randomUUID(),
+      type: "access",
+    },
     "15m"
   );
 
@@ -90,6 +97,8 @@ export async function validateAccessTokenSession(accessToken) {
         id: true,
         isRevoked: true,
         expiresAt: true,
+        rotationCount: true,
+        rotatedAt: true,
         userId: true,
         user: { select: { isActive: true, role: true } },
       },
@@ -97,18 +106,29 @@ export async function validateAccessTokenSession(accessToken) {
 
     const notExpired = !s?.expiresAt || s.expiresAt > new Date();
     if (
-      s &&
-      !s.isRevoked &&
-      notExpired &&
-      s.userId === payload.userId &&
-      s.user?.isActive
+      !s ||
+      s.isRevoked ||
+      !notExpired ||
+      s.userId !== payload.userId ||
+      !s.user?.isActive
     ) {
-      return { userId: payload.userId, sid: payload.sid, role: s.user.role };
+      return null;
     }
+
+    if (typeof payload.ver === "number" && payload.ver !== s.rotationCount) {
+      const withinConcurrentFlightGrace =
+        s.rotationCount - payload.ver <= 1 &&
+        s.rotatedAt &&
+        Date.now() - new Date(s.rotatedAt).getTime() <= ACCESS_TOKEN_GRACE_MS;
+      if (!withinConcurrentFlightGrace) {
+        return null;
+      }
+    }
+
+    return { userId: payload.userId, sid: payload.sid, role: s.user.role };
   } catch {
     return null;
   }
-  return null;
 }
 
 export async function rotateRefreshSession(
@@ -205,7 +225,13 @@ export async function rotateRefreshSession(
 
       if (updated.count === 1) {
         const accessToken = await signJwtToken(
-          { userId: session.userId, sid: session.id, type: "access" },
+          {
+            userId: session.userId,
+            sid: session.id,
+            ver: nextVer,
+            jti: crypto.randomUUID(),
+            type: "access",
+          },
           "15m"
         );
         return {
@@ -225,6 +251,7 @@ export async function rotateRefreshSession(
           isRevoked: true,
           previousTokenHash: true,
           rotatedAt: true,
+          rotationCount: true,
         },
       });
       if (
@@ -235,7 +262,13 @@ export async function rotateRefreshSession(
         now.getTime() - new Date(latest.rotatedAt).getTime() <= ROTATION_GRACE_MS
       ) {
         const accessToken = await signJwtToken(
-          { userId: session.userId, sid: session.id, type: "access" },
+          {
+            userId: session.userId,
+            sid: session.id,
+            ver: latest.rotationCount,
+            jti: crypto.randomUUID(),
+            type: "access",
+          },
           "15m"
         );
         return {
@@ -257,7 +290,13 @@ export async function rotateRefreshSession(
       now.getTime() - new Date(session.rotatedAt).getTime() <= ROTATION_GRACE_MS
     ) {
       const accessToken = await signJwtToken(
-        { userId: session.userId, sid: session.id, type: "access" },
+        {
+          userId: session.userId,
+          sid: session.id,
+          ver: session.rotationCount || 0,
+          jti: crypto.randomUUID(),
+          type: "access",
+        },
         "15m"
       );
       return {
@@ -307,6 +346,99 @@ export async function rotateRefreshSession(
     };
   } catch {
     return { status: "INVALID" };
+  }
+}
+
+export async function rotateSessionAfterOperation(
+  sid,
+  { userId = null, ipAddress = "", userAgent = "" } = {}
+) {
+  if (!sid) return { rotated: false };
+  try {
+    const session = await prisma.adminSession.findUnique({
+      where: { id: sid },
+      select: {
+        id: true,
+        userId: true,
+        token: true,
+        rotationCount: true,
+        expiresAt: true,
+        isRevoked: true,
+        ipAddress: true,
+        user: { select: { isActive: true } },
+      },
+    });
+
+    if (
+      !session ||
+      session.isRevoked ||
+      !session.user?.isActive ||
+      (userId && session.userId !== userId)
+    ) {
+      return { rotated: false };
+    }
+
+    const now = new Date();
+    if (session.expiresAt && session.expiresAt <= now) {
+      return { rotated: false };
+    }
+
+    const nextVer = (session.rotationCount || 0) + 1;
+    const nextRefreshToken = await signJwtToken(
+      {
+        userId: session.userId,
+        sid: session.id,
+        ver: nextVer,
+        jti: crypto.randomUUID(),
+        type: "refresh",
+      },
+      "7d"
+    );
+    const nextHash = hashRefreshToken(nextRefreshToken);
+    const nextExpiry = new Date(now.getTime() + REFRESH_TTL_SEC * 1000);
+
+    const updated = await prisma.adminSession.updateMany({
+      where: {
+        id: session.id,
+        userId: session.userId,
+        isRevoked: false,
+        rotationCount: session.rotationCount,
+      },
+      data: {
+        token: nextHash,
+        previousTokenHash: session.token,
+        rotatedAt: now,
+        rotationCount: nextVer,
+        expiresAt: nextExpiry,
+        lastActive: now,
+        ...(ipAddress ? { ipAddress } : {}),
+        ...(userAgent ? { device: String(userAgent).substring(0, 255) } : {}),
+      },
+    });
+
+    if (updated.count !== 1) {
+      return { rotated: false };
+    }
+
+    const accessToken = await signJwtToken(
+      {
+        userId: session.userId,
+        sid: session.id,
+        ver: nextVer,
+        jti: crypto.randomUUID(),
+        type: "access",
+      },
+      "15m"
+    );
+
+    return {
+      rotated: true,
+      accessToken,
+      refreshToken: nextRefreshToken,
+      rotationCount: nextVer,
+    };
+  } catch {
+    return { rotated: false };
   }
 }
 

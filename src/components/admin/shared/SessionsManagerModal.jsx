@@ -1,6 +1,7 @@
 "use client";
 
 import { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
 import {
   MonitorSmartphone,
   Users,
@@ -71,6 +72,7 @@ export default function SessionsManagerModal({
   currentUserProfile = null,
   onSessionChange = null,
 }) {
+  const router = useRouter();
   const [tab, setTab] = useState(isSuperAdmin ? initialMode : "mine");
   const [loading, setLoading] = useState(false);
   const [admins, setAdmins] = useState([]);
@@ -155,12 +157,29 @@ export default function SessionsManagerModal({
 
   const handleRevokeOne = async (adminId, sessionId) => {
     if (busyId) return;
+    const isSelfWindow = sessionId === resolvedSessionId;
+    if (
+      isSelfWindow &&
+      !window.confirm(
+        "Revoke your CURRENT window session? You will be signed out immediately."
+      )
+    ) {
+      return;
+    }
+
     setBusyId(sessionId);
     try {
       const res = isSuperAdmin
         ? await revokeAdminSessionById(sessionId)
         : await revokeSession(sessionId);
       if (res.success) {
+        if (res.revokedCurrent || isSelfWindow) {
+          toast.success("Current session closed. Redirecting to login...");
+          onClose?.();
+          router.push("/desk/login");
+          router.refresh();
+          return;
+        }
         setAdmins((prev) =>
           prev.map((a) =>
             a.id === adminId
@@ -227,7 +246,7 @@ export default function SessionsManagerModal({
                 : "Active Device & Window Sessions"}
             </h3>
             <p className="text-[11px] font-mono text-on-surface-variant mt-0.5">
-              {totalVisibleSessions} live session(s) · Hashed rotating refresh tokens active
+              {totalVisibleSessions} live session(s) · Separate browsers/incognito/devices get independent sessions
             </p>
           </div>
 
@@ -394,17 +413,24 @@ export default function SessionsManagerModal({
                               </div>
                             </div>
 
-                            {!isCurrent && (
-                              <button
-                                type="button"
-                                disabled={busyId === s.id}
-                                onClick={() => handleRevokeOne(adm.id, s.id)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-error/15 text-error hover:bg-error hover:text-white text-xs font-bold transition-colors cursor-pointer disabled:opacity-40"
-                              >
-                                <Trash2 className="w-3.5 h-3.5" />
-                                Revoke
-                              </button>
-                            )}
+                            <button
+                              type="button"
+                              disabled={busyId === s.id}
+                              onClick={() => handleRevokeOne(adm.id, s.id)}
+                              className={`inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg text-xs font-bold transition-colors cursor-pointer disabled:opacity-40 ${
+                                isCurrent
+                                  ? "bg-surface-container-highest text-on-surface hover:bg-error hover:text-white"
+                                  : "bg-error/15 text-error hover:bg-error hover:text-white"
+                              }`}
+                              title={
+                                isCurrent
+                                  ? "Close this window's active session"
+                                  : "Revoke this window session immediately"
+                              }
+                            >
+                              <Trash2 className="w-3.5 h-3.5" />
+                              {isCurrent ? "Close This" : "Revoke"}
+                            </button>
                           </div>
                         );
                       })}

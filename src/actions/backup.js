@@ -2,7 +2,7 @@
 
 import { revalidatePath, updateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminSession, verifyAdminWriteSession } from "@/actions/auth";
 import { PERMISSIONS } from "@/lib/rbac";
 import { logAdminActivity } from "@/lib/activity";
 import { invalidateRedirectCache } from "@/lib/redirects";
@@ -92,7 +92,7 @@ export async function exportCmsBackup() {
 }
 
 export async function importCmsBackup(rawJson) {
-  const auth = await verifyAdminSession(PERMISSIONS.BACKUP_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.BACKUP_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {

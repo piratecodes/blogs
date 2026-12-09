@@ -2,7 +2,7 @@
 
 import { revalidatePath } from "next/cache";
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminSession, verifyAdminWriteSession } from "@/actions/auth";
 import { PERMISSIONS } from "@/lib/rbac";
 import { logAdminActivity } from "@/lib/activity";
 import {
@@ -27,7 +27,7 @@ export async function getRedirectsAdmin() {
 }
 
 export async function upsertRedirectRule(data) {
-  const auth = await verifyAdminSession(PERMISSIONS.SEO_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SEO_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -120,7 +120,7 @@ export async function upsertRedirectRule(data) {
 }
 
 export async function toggleRedirectRule(id, isActive) {
-  const auth = await verifyAdminSession(PERMISSIONS.SEO_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SEO_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -137,7 +137,7 @@ export async function toggleRedirectRule(id, isActive) {
 }
 
 export async function deleteRedirectRule(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.SEO_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SEO_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -173,7 +173,7 @@ export async function getNotFoundLogsAdmin() {
 }
 
 export async function clearNotFoundLog(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.SEO_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SEO_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -186,7 +186,7 @@ export async function clearNotFoundLog(id) {
 }
 
 export async function clearAllNotFoundLogs() {
-  const auth = await verifyAdminSession(PERMISSIONS.SEO_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SEO_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {

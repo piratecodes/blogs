@@ -1,10 +1,15 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminSession, verifyAdminWriteSession } from "@/actions/auth";
 import { PERMISSIONS } from "@/lib/rbac";
 import { logAdminActivity } from "@/lib/activity";
 import { createAutoRedirect } from "@/lib/redirects";
+import {
+  cleanupReplacedCloudinaryUrls,
+  cleanupUnusedCloudinaryUrls,
+  extractCloudinaryUrls,
+} from "@/lib/media-cleanup";
 import { updateTag, revalidatePath } from "next/cache";
 
 export async function getServicesAdmin() {
@@ -17,7 +22,7 @@ export async function getServicesAdmin() {
 }
 
 export async function upsertService(data) {
-  const auth = await verifyAdminSession(PERMISSIONS.SERVICES_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SERVICES_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -73,6 +78,13 @@ export async function upsertService(data) {
       ? await prisma.service.update({ where: { id: data.id }, data: payload })
       : await prisma.service.create({ data: payload });
 
+    if (oldService) {
+      await cleanupReplacedCloudinaryUrls(
+        [oldService.imageUrl, oldService.seoOgImage, oldService.detailContent],
+        [service.imageUrl, service.seoOgImage, service.detailContent]
+      );
+    }
+
     if (
       oldService?.hasDetailPage &&
       oldService.isPublished &&
@@ -118,7 +130,7 @@ export async function upsertService(data) {
 }
 
 export async function toggleServiceDetailPage(id, enabled) {
-  const auth = await verifyAdminSession(PERMISSIONS.SERVICES_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SERVICES_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -148,7 +160,7 @@ export async function toggleServiceDetailPage(id, enabled) {
 }
 
 export async function deleteService(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.SERVICES_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SERVICES_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -185,7 +197,7 @@ export async function deleteService(id) {
 }
 
 export async function restoreService(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.SERVICES_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SERVICES_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -226,11 +238,15 @@ export async function restoreService(id) {
 }
 
 export async function permanentlyDeleteService(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.SERVICES_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SERVICES_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
     const svc = await prisma.service.delete({ where: { id } });
+
+    await cleanupUnusedCloudinaryUrls(
+      extractCloudinaryUrls([svc.imageUrl, svc.seoOgImage, svc.detailContent])
+    );
 
     await logAdminActivity({
       adminId: auth.userId,
@@ -263,7 +279,7 @@ export async function getServicePreviewAdmin(slug) {
 }
 
 export async function duplicateService(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.SERVICES_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SERVICES_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -323,7 +339,7 @@ export async function duplicateService(id) {
 }
 
 export async function bulkUpdateServices(ids = [], action) {
-  const auth = await verifyAdminSession(PERMISSIONS.SERVICES_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SERVICES_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
   if (!Array.isArray(ids) || ids.length === 0) {
     return { success: false, error: "No services selected." };

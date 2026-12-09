@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminSession, verifyAdminWriteSession } from "@/actions/auth";
 import { PERMISSIONS } from "@/lib/rbac";
 import { logAdminActivity } from "@/lib/activity";
 import {
@@ -120,7 +120,7 @@ export async function getRecentSecurityLogs(limit = 50) {
 }
 
 export async function unbanIpAction(ipAddress) {
-  const auth = await verifyAdminSession(PERMISSIONS.SECURITY_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SECURITY_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -140,7 +140,7 @@ export async function unbanIpAction(ipAddress) {
 }
 
 export async function manualBanIpAction(formData) {
-  const auth = await verifyAdminSession(PERMISSIONS.SECURITY_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SECURITY_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -183,7 +183,7 @@ export async function quickBanIpAction(
   reason = "1-Click Audit Quarantine",
   durationHours = 24
 ) {
-  const auth = await verifyAdminSession(PERMISSIONS.SECURITY_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SECURITY_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   const cleanIp = normalizeIpLiteral(String(ipAddress || ""));
@@ -211,7 +211,7 @@ export async function quickBanIpAction(
 }
 
 export async function flushAllBansAction() {
-  const auth = await verifyAdminSession(PERMISSIONS.SECURITY_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SECURITY_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -234,7 +234,7 @@ export async function flushAllBansAction() {
 }
 
 export async function purgeSecurityLogsAction(daysToKeep = 30) {
-  const auth = await verifyAdminSession(PERMISSIONS.SECURITY_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SECURITY_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   const safeDays = Math.max(1, Math.min(3650, Math.round(Number(daysToKeep) || 30)));

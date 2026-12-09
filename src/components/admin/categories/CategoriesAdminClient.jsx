@@ -24,6 +24,10 @@ import {
   permanentlyDeleteCategory,
 } from "@/actions/categories";
 import { buildPageAutoGraph } from "@/lib/seo/schema";
+import {
+  commitAndFlushPendingUploads,
+  flushPendingUploads,
+} from "@/lib/client-media";
 import toast from "react-hot-toast";
 
 export default function CategoriesAdminClient({ initialCategories }) {
@@ -35,6 +39,12 @@ export default function CategoriesAdminClient({ initialCategories }) {
   useEffect(() => {
     setCategories(initialCategories || []);
   }, [initialCategories]);
+
+  useEffect(() => {
+    return () => {
+      flushPendingUploads({ background: true });
+    };
+  }, []);
 
   const openNew = () => {
     setEditing({
@@ -75,6 +85,7 @@ export default function CategoriesAdminClient({ initialCategories }) {
     try {
       const res = await upsertCategory(editing);
       if (res.success) {
+        commitAndFlushPendingUploads(editing);
         setCategories((prev) => {
           const exists = prev.some((c) => c.id === res.category.id);
           return exists
@@ -286,7 +297,10 @@ export default function CategoriesAdminClient({ initialCategories }) {
               </h3>
               <button
                 type="button"
-                onClick={() => setEditing(null)}
+                onClick={() => {
+                  flushPendingUploads();
+                  setEditing(null);
+                }}
                 className="p-2 rounded-xl hover:bg-surface-container-high text-on-surface-variant transition-colors"
                 aria-label="Close modal"
               >
@@ -396,7 +410,10 @@ export default function CategoriesAdminClient({ initialCategories }) {
                 <button
                   type="button"
                   disabled={saving}
-                  onClick={() => setEditing(null)}
+                  onClick={() => {
+                    flushPendingUploads();
+                    setEditing(null);
+                  }}
                   className="px-4 py-2 rounded-xl bg-surface-container-high text-xs font-semibold text-on-surface disabled:opacity-40"
                 >
                   Cancel

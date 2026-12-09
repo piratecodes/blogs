@@ -22,12 +22,12 @@ import DeskPageHero from "@/components/admin/layout/DeskPageHero";
 import DeskPaginationBar from "@/components/admin/shared/DeskPaginationBar";
 import StyledSelect from "@/components/shared/StyledSelect";
 import {
-  uploadMedia,
   deleteMediaAsset,
   syncExistingMediaFromDb,
   updateMediaAssetMeta,
   getMediaAssetUsage,
 } from "@/actions/media";
+import { uploadMediaViaApi } from "@/lib/client-media";
 import { format } from "date-fns";
 import toast from "react-hot-toast";
 
@@ -85,11 +85,17 @@ export default function MediaLibraryClient({ initialAssets, initialFolders }) {
     setUploading(true);
     let added = 0;
     try {
+      const targetFolder = folderFilter !== "ALL" ? folderFilter : "media";
       for (const file of files) {
         const fd = new FormData();
         fd.append("file", file, file.name || "upload");
-        fd.append("folder", folderFilter !== "ALL" ? folderFilter : "media");
-        const res = await uploadMedia(fd);
+        fd.append("folder", targetFolder);
+        const res = await uploadMediaViaApi(fd, {
+          folder: targetFolder,
+          allowVideo: true,
+          allowIco: true,
+          trackAsDraft: false,
+        });
         if (res.success && res.asset) {
           added++;
           setAssets((prev) => [

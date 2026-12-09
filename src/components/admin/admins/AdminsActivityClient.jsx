@@ -28,6 +28,10 @@ import {
   updateAdminRole,
 } from "@/actions/admins";
 import { ADMIN_ROLES, ROLE_META, normalizeAdminRole } from "@/lib/rbac";
+import {
+  commitAndFlushPendingUploads,
+  flushPendingUploads,
+} from "@/lib/client-media";
 import { format } from "date-fns";
 import toast from "react-hot-toast";
 
@@ -116,6 +120,7 @@ export default function AdminsActivityClient({
       fd.set("profileImage", newProfileImage || "");
       const res = await createAdminUser(fd);
       if (res.success) {
+        commitAndFlushPendingUploads(newProfileImage);
         toast.success("Admin created!");
         if (res.admin) {
           setAdmins((prev) => [...prev, res.admin]);
@@ -466,6 +471,7 @@ export default function AdminsActivityClient({
               <button
                 type="button"
                 onClick={() => {
+                  flushPendingUploads();
                   setShowAdd(false);
                   setNewProfileImage("");
                   setNewAdminRole("MARKETING");
@@ -559,6 +565,7 @@ export default function AdminsActivityClient({
                 type="button"
                 disabled={savingAdmin}
                 onClick={() => {
+                  flushPendingUploads();
                   setShowAdd(false);
                   setNewProfileImage("");
                   setNewAdminRole("MARKETING");

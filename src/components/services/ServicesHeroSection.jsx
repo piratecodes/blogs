@@ -92,6 +92,7 @@ export default function ServicesHeroSection({ config = {} }) {
           {images.length > 0 && (
             <div className="lg:col-span-5 hero-splide">
               <Splide
+                key={`services-hero-${images.length}-${images.map((im) => im.url || "").join("|")}`}
                 options={{
                   type: images.length > 1 ? "loop" : "slide",
                   perPage: 1,
@@ -109,7 +110,7 @@ export default function ServicesHeroSection({ config = {} }) {
                         desktopUrl={img.url}
                         desktopType={img.mediaType || "image"}
                         mobileUrl={img.mobileUrl}
-                        mobileType={img.mobileType || "image"}
+                        mobileType={img.mobileMediaType || img.mobileType || "image"}
                         alt={img.alt || "Service Preview"}
                         className="w-full h-full object-cover"
                       />

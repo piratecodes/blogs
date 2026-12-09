@@ -39,9 +39,9 @@ module.exports = {
       env: {
         ...dotEnv,
         NODE_ENV: "production",
-        PORT: "3000",
-        HOSTNAME: "127.0.0.1",
-        TZ: "Asia/Kolkata",
+        PORT: dotEnv.PORT || "3000",
+        HOSTNAME: dotEnv.HOSTNAME || "127.0.0.1",
+        TZ: dotEnv.TZ || "Asia/Kolkata",
       },
     },
   ],

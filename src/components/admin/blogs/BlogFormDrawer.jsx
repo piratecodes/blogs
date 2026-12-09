@@ -31,6 +31,10 @@ import { createBlog, updateBlog } from "@/actions/blogs";
 import { hasPermission, PERMISSIONS } from "@/lib/rbac";
 import { buildBlogAutoGraph } from "@/lib/seo/schema";
 import { createJoditConfig } from "@/lib/jodit-config";
+import {
+  commitAndFlushPendingUploads,
+  flushPendingUploads,
+} from "@/lib/client-media";
 import toast from "react-hot-toast";
 
 const JoditEditor = dynamic(() => import("jodit-react"), { ssr: false });
@@ -349,8 +353,20 @@ export default function BlogFormDrawer({
     });
   };
 
+  useEffect(() => {
+    return () => {
+      flushPendingUploads({ background: true });
+    };
+  }, []);
+
   const handleCancel = () => {
     if (saving) return;
+    const cleaned = flushPendingUploads();
+    if (cleaned > 0) {
+      try {
+        window.localStorage.removeItem(autosaveKey);
+      } catch {}
+    }
     onClose(false);
   };
 
@@ -419,6 +435,7 @@ export default function BlogFormDrawer({
       const res = blog ? await updateBlog(blog.id, payload) : await createBlog(payload);
 
       if (res.success) {
+        commitAndFlushPendingUploads(payload);
         try {
           window.localStorage.removeItem(autosaveKey);
         } catch {}

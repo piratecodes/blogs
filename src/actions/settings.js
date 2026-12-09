@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminSession, verifyAdminWriteSession } from "@/actions/auth";
 import { PERMISSIONS } from "@/lib/rbac";
 import { logAdminActivity } from "@/lib/activity";
 import { sanitizeAdminStoredUrl, sanitizeGtmId } from "@/lib/url-validation";
@@ -19,7 +19,7 @@ export async function getCompanySettingsAdmin() {
 }
 
 export async function updateCompanySettings(formData) {
-  const auth = await verifyAdminSession(PERMISSIONS.SETTINGS_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SETTINGS_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {

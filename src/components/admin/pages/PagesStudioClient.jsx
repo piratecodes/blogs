@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import {
   Layers,
   Save,
@@ -26,6 +26,11 @@ import ToggleSwitch from "@/components/shared/ToggleSwitch";
 import StyledSelect from "@/components/shared/StyledSelect";
 import { updatePageConfig } from "@/actions/pages";
 import { buildPageAutoGraph } from "@/lib/seo/schema";
+import {
+  cleanupUnusedCloudinaryClient,
+  commitAndFlushPendingUploads,
+  flushPendingUploads,
+} from "@/lib/client-media";
 import toast from "react-hot-toast";
 
 const TABS = [
@@ -94,14 +99,31 @@ export default function PagesStudioClient({ initialConfigs }) {
   const [activeTab, setActiveTab] = useState("landing");
   const [configs, setConfigs] = useState(initialConfigs);
   const [saving, setSaving] = useState(false);
+  const dirtyTabsRef = useRef(new Set());
 
   useEffect(() => {
-    setConfigs(initialConfigs);
+    return () => {
+      flushPendingUploads({ background: true });
+    };
+  }, []);
+
+  useEffect(() => {
+    setConfigs((prev) => {
+      if (dirtyTabsRef.current.size === 0) return initialConfigs;
+      const merged = { ...initialConfigs };
+      for (const tabKey of dirtyTabsRef.current) {
+        if (prev?.[tabKey] !== undefined) {
+          merged[tabKey] = prev[tabKey];
+        }
+      }
+      return merged;
+    });
   }, [initialConfigs]);
 
   const currentConfig = configs[activeTab];
 
   const updateSectionField = (sectionKey, field, val) => {
+    dirtyTabsRef.current.add(activeTab);
     setConfigs((prev) => ({
       ...prev,
       [activeTab]: {
@@ -118,6 +140,7 @@ export default function PagesStudioClient({ initialConfigs }) {
   };
 
   const setDirectSection = (sectionKey, val) => {
+    dirtyTabsRef.current.add(activeTab);
     setConfigs((prev) => ({
       ...prev,
       [activeTab]: {
@@ -135,6 +158,8 @@ export default function PagesStudioClient({ initialConfigs }) {
     try {
       const res = await updatePageConfig(activeTab, currentConfig);
       if (res.success) {
+        dirtyTabsRef.current.delete(activeTab);
+        commitAndFlushPendingUploads(configs);
         toast.success(`Saved "${activeTab}" page configuration!`);
       } else {
         toast.error(res.error || "Failed to save page config");
@@ -436,12 +461,13 @@ export default function PagesStudioClient({ initialConfigs }) {
           </h2>
           <SeoFieldsPanel
             values={currentConfig || {}}
-            onChange={(nextCfg) =>
+            onChange={(nextCfg) => {
+              dirtyTabsRef.current.add(activeTab);
               setConfigs((prev) => ({
                 ...prev,
                 [activeTab]: nextCfg,
-              }))
-            }
+              }));
+            }}
             showOgType
             ogFolder={`pages/${activeTab}`}
             previewUrl={
@@ -750,6 +776,11 @@ export default function PagesStudioClient({ initialConfigs }) {
                       <button
                         type="button"
                         onClick={() => {
+                          const removed = currentConfig.sections.hero.heroImages[idx];
+                          cleanupUnusedCloudinaryClient([
+                            removed?.url,
+                            removed?.mobileUrl,
+                          ]);
                           const next = currentConfig.sections.hero.heroImages.filter(
                             (_, i) => i !== idx
                           );
@@ -767,10 +798,10 @@ export default function PagesStudioClient({ initialConfigs }) {
                       onMediaTypeChange={(val) => updateHeroMedia({ mediaType: val })}
                       onMediaUrlChange={(val) => updateHeroMedia({ url: val })}
                       onMediaAltChange={(val) => updateHeroMedia({ alt: val })}
-                      mobileMediaType={img.mobileType || "image"}
+                      mobileMediaType={img.mobileMediaType || img.mobileType || "image"}
                       mobileMediaUrl={img.mobileUrl || ""}
                       onMobileMediaTypeChange={(val) =>
-                        updateHeroMedia({ mobileType: val })
+                        updateHeroMedia({ mobileMediaType: val, mobileType: val })
                       }
                       onMobileMediaUrlChange={(val) =>
                         updateHeroMedia({ mobileUrl: val })

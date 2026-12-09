@@ -158,7 +158,7 @@ export async function proxy(request) {
     const bucketProfile =
       pathname === "/api/track"
         ? RATE_LIMIT_PROFILES.TRACK_VIEW
-        : pathname.startsWith("/api/media/upload")
+        : pathname.startsWith("/api/media/")
           ? RATE_LIMIT_PROFILES.UPLOAD_API
           : pathname.startsWith("/api/cron")
             ? RATE_LIMIT_PROFILES.CRON_API

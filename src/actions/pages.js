@@ -1,10 +1,11 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminSession, verifyAdminWriteSession } from "@/actions/auth";
 import { PERMISSIONS } from "@/lib/rbac";
 import { logAdminActivity } from "@/lib/activity";
 import { DEFAULT_PAGE_CONFIGS } from "@/lib/defaults/pages";
+import { cleanupReplacedCloudinaryUrls } from "@/lib/media-cleanup";
 import { updateTag, revalidatePath } from "next/cache";
 
 export async function getAllPageConfigsAdmin() {
@@ -74,7 +75,7 @@ const ALLOWED_PAGE_KEYS = new Set([
 ]);
 
 export async function updatePageConfig(pageKey, payload) {
-  const auth = await verifyAdminSession(PERMISSIONS.PAGES_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.PAGES_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
   if (!ALLOWED_PAGE_KEYS.has(pageKey)) {
     return { success: false, error: "Invalid page key." };
@@ -119,6 +120,11 @@ export async function updatePageConfig(pageKey, payload) {
           })()
         : payload.sections;
 
+    const oldPage = await prisma.pageConfig.findUnique({
+      where: { pageKey },
+      select: { seoOgImage: true, sections: true },
+    });
+
     const updated = await prisma.pageConfig.upsert({
       where: { pageKey },
       update: {
@@ -131,6 +137,13 @@ export async function updatePageConfig(pageKey, payload) {
         ...seoData,
       },
     });
+
+    if (oldPage) {
+      await cleanupReplacedCloudinaryUrls(oldPage, {
+        seoOgImage: updated.seoOgImage,
+        sections: updated.sections,
+      });
+    }
 
     await logAdminActivity({
       adminId: auth.userId,

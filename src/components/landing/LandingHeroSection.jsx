@@ -177,6 +177,7 @@ export default function LandingHeroSection({ config = {} }) {
     return (
       <section className="relative w-full overflow-hidden border-b border-surface-container-highest/60 hero-splide">
         <Splide
+          key={`hero-splide-${validSlides.length}-${validSlides.map((s) => s.id || "").join("|")}`}
           options={{
             type: validSlides.length > 1 ? "loop" : "slide",
             perPage: 1,

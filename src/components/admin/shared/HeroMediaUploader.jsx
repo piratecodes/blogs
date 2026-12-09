@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef } from "react";
 import {
   Film,
   Image as ImageIcon,
@@ -14,7 +14,10 @@ import {
 } from "lucide-react";
 import CroppedImageUploader from "./CroppedImageUploader";
 import MediaPickerModal from "./MediaPickerModal";
-import { uploadMedia } from "@/actions/media";
+import {
+  uploadMediaViaApi,
+  cleanupUnusedCloudinaryClient,
+} from "@/lib/client-media";
 import toast from "react-hot-toast";
 
 const MAX_VIDEO_BYTES = 35 * 1024 * 1024; // ~35MB raw fits comfortably under 50MB Server Action limit after base64
@@ -35,6 +38,7 @@ function MediaChannelUploader({
 }) {
   const [isUploadingVideo, setIsUploadingVideo] = useState(false);
   const [isVideoPickerOpen, setIsVideoPickerOpen] = useState(false);
+  const videoInputRef = useRef(null);
 
   const handleVideoFile = async (file) => {
     if (!file) return;
@@ -55,10 +59,17 @@ function MediaChannelUploader({
       fd.append("file", file, file.name || videoFileName);
       fd.append("folder", folder);
 
-      const res = await uploadMedia(fd);
-      if (res.success) {
+      const res = await uploadMediaViaApi(fd, {
+        folder,
+        allowVideo: true,
+      });
+      if (res.success && res.url) {
+        const prevUrl = mediaUrl;
         onMediaUrlChange?.(res.url);
-        toast.success("Background video uploaded to Cloudinary!");
+        if (prevUrl && prevUrl !== res.url) {
+          cleanupUnusedCloudinaryClient(prevUrl);
+        }
+        toast.success("Background video uploaded & connected!");
       } else {
         toast.error(res.error || "Video upload failed");
       }
@@ -105,10 +116,28 @@ function MediaChannelUploader({
 
       {mediaType === "video" ? (
         <div className="space-y-3">
+          <input
+            ref={videoInputRef}
+            type="file"
+            accept="video/mp4,video/webm,video/quicktime,video/*"
+            onChange={(e) => {
+              const file = e.target.files?.[0];
+              if (file) handleVideoFile(file);
+              e.target.value = "";
+            }}
+            className="hidden"
+          />
           {mediaUrl ? (
             <div className="space-y-2">
               <div className="relative rounded-2xl overflow-hidden border border-outline/20 bg-black max-w-lg">
+                {isUploadingVideo && (
+                  <div className="absolute inset-0 z-10 bg-black/70 flex flex-col items-center justify-center text-white gap-1.5">
+                    <Loader2 className="w-6 h-6 animate-spin text-primary" />
+                    <span className="text-[11px] font-semibold">Uploading replacement video...</span>
+                  </div>
+                )}
                 <video
+                  key={mediaUrl}
                   src={mediaUrl}
                   controls
                   muted
@@ -118,24 +147,50 @@ function MediaChannelUploader({
                 />
                 <button
                   type="button"
-                  onClick={() => onMediaUrlChange?.("")}
+                  onClick={() => {
+                    const prevUrl = mediaUrl;
+                    onMediaUrlChange?.("");
+                    cleanupUnusedCloudinaryClient(prevUrl);
+                  }}
                   className="absolute top-2 right-2 bg-error text-white p-1.5 rounded-lg hover:bg-error/85 shadow-md transition-colors cursor-pointer"
                   title="Remove video"
                 >
                   <Trash2 className="w-4 h-4" />
                 </button>
               </div>
-              <input
-                type="text"
-                value={mediaUrl}
-                onChange={(e) => onMediaUrlChange?.(e.target.value)}
-                placeholder="Video URL (MP4 / WebM)..."
-                className="w-full px-3 py-2 rounded-xl bg-surface-container border border-outline/20 text-xs text-on-surface"
-              />
+              <div className="flex flex-wrap items-center gap-2">
+                <input
+                  type="text"
+                  value={mediaUrl}
+                  onChange={(e) => onMediaUrlChange?.(e.target.value)}
+                  placeholder="Connected video URL (MP4 / WebM)..."
+                  className="flex-1 min-w-44 px-3 py-2 rounded-xl bg-surface-container border border-outline/20 text-xs text-on-surface"
+                />
+                <button
+                  type="button"
+                  disabled={isUploadingVideo}
+                  onClick={() => videoInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-highest text-on-surface hover:bg-primary hover:text-on-primary text-xs font-bold transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                  title="Upload new video & replace current"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  Replace
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setIsVideoPickerOpen(true)}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary/15 text-primary hover:bg-primary hover:text-on-primary text-xs font-bold transition-colors shrink-0 cursor-pointer"
+                  title="Pick or upload video in mini Media Picker"
+                >
+                  <FolderOpen className="w-3.5 h-3.5" />
+                  Media Picker
+                </button>
+              </div>
             </div>
           ) : (
             <div className="space-y-2">
               <div
+                onClick={() => !isUploadingVideo && videoInputRef.current?.click()}
                 onDragOver={(e) => e.preventDefault()}
                 onDrop={(e) => {
                   e.preventDefault();
@@ -157,16 +212,6 @@ function MediaChannelUploader({
                   </div>
                 ) : (
                   <>
-                    <input
-                      type="file"
-                      accept="video/mp4,video/webm,video/quicktime,video/*"
-                      onChange={(e) => {
-                        const file = e.target.files?.[0];
-                        if (file) handleVideoFile(file);
-                        e.target.value = "";
-                      }}
-                      className="absolute inset-0 w-full h-full opacity-0 cursor-pointer"
-                    />
                     <Upload className="w-6 h-6 mb-1.5 opacity-50 group-hover:text-primary group-hover:scale-110 transition-all" />
                     <span className="text-xs font-semibold text-on-surface">
                       Click to Upload or Drag Video Here
@@ -188,11 +233,20 @@ function MediaChannelUploader({
                 />
                 <button
                   type="button"
+                  disabled={isUploadingVideo}
+                  onClick={() => videoInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-surface-container-highest text-on-surface hover:bg-primary hover:text-on-primary text-xs font-bold transition-colors shrink-0 cursor-pointer disabled:opacity-50"
+                >
+                  <Upload className="w-3.5 h-3.5" />
+                  Upload
+                </button>
+                <button
+                  type="button"
                   onClick={() => setIsVideoPickerOpen(true)}
                   className="inline-flex items-center gap-1.5 px-3 py-2 rounded-xl bg-primary/15 text-primary hover:bg-primary hover:text-on-primary text-xs font-bold transition-colors shrink-0 cursor-pointer"
                 >
                   <FolderOpen className="w-3.5 h-3.5" />
-                  Library
+                  Media Picker
                 </button>
               </div>
             </div>
@@ -231,7 +285,11 @@ function MediaChannelUploader({
         allowedType="video"
         uploadFolder={folder}
         onSelect={(asset) => {
+          const prevUrl = mediaUrl;
           onMediaUrlChange?.(asset.url);
+          if (prevUrl && prevUrl !== asset.url) {
+            cleanupUnusedCloudinaryClient(prevUrl);
+          }
           toast.success("Selected video from Media Library");
         }}
       />
@@ -307,7 +365,9 @@ export default function HeroMediaUploader({
               <button
                 type="button"
                 onClick={() => {
+                  const prevUrl = mobileMediaUrl;
                   onMobileMediaUrlChange?.("");
+                  cleanupUnusedCloudinaryClient(prevUrl);
                   setShowMobileSection(false);
                 }}
                 className="text-[11px] font-semibold text-error hover:underline cursor-pointer"

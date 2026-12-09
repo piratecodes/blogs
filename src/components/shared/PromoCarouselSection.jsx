@@ -159,6 +159,7 @@ export default function PromoCarouselSection({ config = {} }) {
 
         <div className="rounded-3xl overflow-hidden border border-surface-container-highest shadow-xl hero-splide bg-surface-container-lowest">
           <Splide
+            key={`promo-splide-${validSlides.length}-${validSlides.map((s) => s.id || "").join("|")}`}
             options={{
               type: hasMultiple ? "loop" : "slide",
               perPage: 1,

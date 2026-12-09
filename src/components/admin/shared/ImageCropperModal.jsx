@@ -147,13 +147,14 @@ export default function ImageCropperModal({
       const canvas = document.createElement("canvas");
       await canvasPreview(imgRef.current, canvas, completedCrop);
 
-      const isAlphaSource =
-        imgSrc.startsWith("data:image/png") ||
-        imgSrc.startsWith("data:image/webp");
-      const outputMime = isAlphaSource ? "image/png" : "image/jpeg";
+      const outputMime = imgSrc.startsWith("data:image/png")
+        ? "image/png"
+        : imgSrc.startsWith("data:image/webp")
+          ? "image/webp"
+          : "image/jpeg";
 
       const blob = await new Promise((resolve) =>
-        canvas.toBlob(resolve, outputMime, 0.95)
+        canvas.toBlob(resolve, outputMime, 0.92)
       );
       if (!blob) throw new Error("Canvas is empty");
 

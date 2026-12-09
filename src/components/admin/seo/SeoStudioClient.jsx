@@ -28,6 +28,10 @@ import ToggleSwitch from "@/components/shared/ToggleSwitch";
 import { updateSeoSettings, compileLlmsFromDatabase } from "@/actions/seo";
 import { upsertNamecard, deleteNamecard } from "@/actions/namecards";
 import {
+  commitAndFlushPendingUploads,
+  flushPendingUploads,
+} from "@/lib/client-media";
+import {
   upsertRedirectRule,
   toggleRedirectRule,
   deleteRedirectRule,
@@ -105,6 +109,12 @@ export default function SeoStudioClient({
     setNotFoundLogs(initialNotFoundLogs || []);
   }, [initialNotFoundLogs]);
 
+  useEffect(() => {
+    return () => {
+      flushPendingUploads({ background: true });
+    };
+  }, []);
+
   const handleSaveSeo = async () => {
     setSavingSeo(true);
     try {
@@ -156,6 +166,7 @@ export default function SeoStudioClient({
     try {
       const res = await upsertNamecard(editingCard);
       if (res.success) {
+        commitAndFlushPendingUploads(editingCard);
         setNamecards((prev) => {
           const exists = prev.some((n) => n.id === res.namecard.id);
           return exists
@@ -1044,7 +1055,10 @@ export default function SeoStudioClient({
             <div className="flex justify-end gap-2 pt-2">
               <button
                 type="button"
-                onClick={() => setEditingCard(null)}
+                onClick={() => {
+                  flushPendingUploads();
+                  setEditingCard(null);
+                }}
                 className="px-4 py-2 rounded-xl bg-surface-container-high text-xs font-semibold text-on-surface"
               >
                 Cancel

@@ -1,9 +1,14 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminSession, verifyAdminWriteSession } from "@/actions/auth";
 import { PERMISSIONS } from "@/lib/rbac";
 import { logAdminActivity } from "@/lib/activity";
+import {
+  cleanupReplacedCloudinaryUrls,
+  cleanupUnusedCloudinaryUrls,
+  extractCloudinaryUrls,
+} from "@/lib/media-cleanup";
 import { updateTag, revalidatePath } from "next/cache";
 
 export async function getNamecardsAdmin() {
@@ -17,7 +22,7 @@ export async function getNamecardsAdmin() {
 }
 
 export async function upsertNamecard(data) {
-  const auth = await verifyAdminSession(PERMISSIONS.SEO_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SEO_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -39,9 +44,20 @@ export async function upsertNamecard(data) {
       isActive: Boolean(data.isActive ?? true),
     };
 
+    const oldCard = data.id
+      ? await prisma.namecard.findUnique({
+          where: { id: data.id },
+          select: { imageUrl: true },
+        })
+      : null;
+
     const namecard = data.id
       ? await prisma.namecard.update({ where: { id: data.id }, data: payload })
       : await prisma.namecard.create({ data: payload });
+
+    if (oldCard) {
+      await cleanupReplacedCloudinaryUrls(oldCard.imageUrl, namecard.imageUrl);
+    }
 
     await logAdminActivity({
       adminId: auth.userId,
@@ -63,11 +79,13 @@ export async function upsertNamecard(data) {
 }
 
 export async function deleteNamecard(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.SEO_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SEO_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
     const card = await prisma.namecard.delete({ where: { id } });
+
+    await cleanupUnusedCloudinaryUrls(extractCloudinaryUrls(card.imageUrl));
 
     await logAdminActivity({
       adminId: auth.userId,

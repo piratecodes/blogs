@@ -1,12 +1,17 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminSession, verifyAdminWriteSession } from "@/actions/auth";
 import { hasPermission, PERMISSIONS } from "@/lib/rbac";
 import { logAdminActivity } from "@/lib/activity";
 import { createAutoRedirect } from "@/lib/redirects";
 import { normalizeAndPatchCustomJsonLd } from "@/lib/seo/schema";
 import { getSiteUrl, resolveImageUrl } from "@/lib/seo/metadata";
+import {
+  cleanupReplacedCloudinaryUrls,
+  cleanupUnusedCloudinaryUrls,
+  extractCloudinaryUrls,
+} from "@/lib/media-cleanup";
 import { updateTag, revalidatePath } from "next/cache";
 
 function revalidateBlogSurface(slugs = [], categorySlugs = []) {
@@ -132,7 +137,7 @@ function normalizeFaqs(rawFaqs) {
 }
 
 export async function createBlog(data) {
-  const auth = await verifyAdminSession(PERMISSIONS.BLOGS_WRITE_DRAFT);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.BLOGS_WRITE_DRAFT);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -238,7 +243,7 @@ export async function createBlog(data) {
 }
 
 export async function updateBlog(id, data) {
-  const auth = await verifyAdminSession(PERMISSIONS.BLOGS_WRITE_DRAFT);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.BLOGS_WRITE_DRAFT);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -347,6 +352,11 @@ export async function updateBlog(id, data) {
       include: { category: true },
     });
 
+    await cleanupReplacedCloudinaryUrls(
+      [oldPost.coverImage, oldPost.seoOgImage, oldPost.content],
+      [post.coverImage, post.seoOgImage, post.content]
+    );
+
     const oldPath = `/blog/${oldPost.category.slug}/${oldPost.slug}`;
     const newPath = `/blog/${post.category.slug}/${post.slug}`;
     if (
@@ -400,7 +410,7 @@ export async function updateBlog(id, data) {
 }
 
 export async function deleteBlog(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.BLOGS_PUBLISH_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.BLOGS_PUBLISH_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -457,7 +467,7 @@ export async function deleteBlog(id) {
 }
 
 export async function restoreBlog(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.BLOGS_PUBLISH_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.BLOGS_PUBLISH_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -517,7 +527,7 @@ export async function restoreBlog(id) {
 }
 
 export async function permanentlyDeleteBlog(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.BLOGS_DELETE_PERMANENT);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.BLOGS_DELETE_PERMANENT);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -525,6 +535,10 @@ export async function permanentlyDeleteBlog(id) {
       where: { id },
       include: { category: true },
     });
+
+    await cleanupUnusedCloudinaryUrls(
+      extractCloudinaryUrls([post.coverImage, post.seoOgImage, post.content])
+    );
 
     await logAdminActivity({
       adminId: auth.userId,
@@ -580,7 +594,7 @@ export async function getBlogPreviewAdmin(categorySlug, slug) {
 }
 
 export async function duplicateBlog(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.BLOGS_PUBLISH_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.BLOGS_PUBLISH_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -656,7 +670,7 @@ export async function duplicateBlog(id) {
 }
 
 export async function quickUpdateBlog(id, data) {
-  const auth = await verifyAdminSession(PERMISSIONS.BLOGS_PUBLISH_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.BLOGS_PUBLISH_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -748,7 +762,7 @@ export async function bulkUpdateBlogs(ids = [], action) {
     action === "DELETE_PERMANENT"
       ? PERMISSIONS.BLOGS_DELETE_PERMANENT
       : PERMISSIONS.BLOGS_PUBLISH_MANAGE;
-  const auth = await verifyAdminSession(perm);
+  const auth = await verifyAdminWriteSession(perm);
   if (!auth) return { success: false, error: "Unauthorized" };
   if (!Array.isArray(ids) || ids.length === 0) {
     return { success: false, error: "No posts selected." };
@@ -846,7 +860,7 @@ export async function getBlogRevisions(postId) {
 }
 
 export async function restoreBlogRevision(revisionId) {
-  const auth = await verifyAdminSession(PERMISSIONS.BLOGS_PUBLISH_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.BLOGS_PUBLISH_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {

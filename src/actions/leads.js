@@ -1,7 +1,7 @@
 "use server";
 
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession } from "@/actions/auth";
+import { verifyAdminSession, verifyAdminWriteSession } from "@/actions/auth";
 import { PERMISSIONS } from "@/lib/rbac";
 import { logAdminActivity } from "@/lib/activity";
 import { headers } from "next/headers";
@@ -147,7 +147,7 @@ export async function createLead(formData) {
 }
 
 export async function updateLeadStatus(id, { status, adminNotes, reminderDate }) {
-  const auth = await verifyAdminSession(PERMISSIONS.LEADS_VIEW_UPDATE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.LEADS_VIEW_UPDATE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   if (status && !VALID_LEAD_STATUSES.has(status)) {
@@ -207,7 +207,7 @@ export async function updateLeadStatus(id, { status, adminNotes, reminderDate })
 }
 
 export async function deleteLead(id) {
-  const auth = await verifyAdminSession(PERMISSIONS.LEADS_DELETE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.LEADS_DELETE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {

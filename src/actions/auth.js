@@ -8,6 +8,7 @@ import { notFound } from "next/navigation";
 import { revalidatePath, updateTag } from "next/cache";
 import { hasPermission } from "@/lib/rbac";
 import { sanitizeAdminStoredUrl } from "@/lib/url-validation";
+import { cleanupReplacedCloudinaryUrls } from "@/lib/media-cleanup";
 import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
@@ -22,6 +23,7 @@ import {
   createAdminSessionTokens,
   validateAccessTokenSession,
   rotateRefreshSession,
+  rotateSessionAfterOperation,
 } from "@/lib/session-auth";
 import {
   getClientIp,
@@ -283,7 +285,7 @@ export async function verifySession() {
       } catch {
         // Ignored inside Server Components (proxy handles browser cookie writes cleanly)
       }
-      return { userId: rotation.userId, sid: rotation.sid };
+      return { userId: rotation.userId, sid: rotation.sid, role: rotation.role };
     }
   }
 
@@ -341,6 +343,34 @@ export async function verifyAdminSession(requiredPermission = null) {
   return { userId: user.id, sid: session.sid, role: user.role, user };
 }
 
+export async function rotateSessionCookiesForAuth(auth) {
+  if (!auth?.sid) return null;
+  try {
+    const headerList = await headers();
+    const rot = await rotateSessionAfterOperation(auth.sid, {
+      userId: auth.userId,
+      ipAddress: getClientIp(headerList),
+      userAgent: headerList.get("user-agent") || "",
+    });
+    if (rot.rotated) {
+      const cookieStore = await cookies();
+      cookieStore.set(ACCESS_COOKIE, rot.accessToken, getCookieOptions(ACCESS_TTL_SEC));
+      cookieStore.set(REFRESH_COOKIE, rot.refreshToken, getCookieOptions(REFRESH_TTL_SEC));
+      return rot;
+    }
+  } catch {
+    // Non-fatal if called in a context where cookie mutation is unavailable
+  }
+  return null;
+}
+
+export async function verifyAdminWriteSession(requiredPermission = null) {
+  const auth = await verifyAdminSession(requiredPermission);
+  if (!auth) return null;
+  await rotateSessionCookiesForAuth(auth);
+  return auth;
+}
+
 export async function requireDeskPermission(permission) {
   const auth = await verifyAdminSession(permission);
   if (!auth) {
@@ -382,7 +412,7 @@ export async function logout() {
 }
 
 export async function updateProfile(formData) {
-  const auth = await verifyAdminSession();
+  const auth = await verifyAdminWriteSession();
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -444,6 +474,11 @@ export async function updateProfile(formData) {
       }
     }
 
+    const existingUser = await prisma.adminUser.findUnique({
+      where: { id: auth.userId },
+      select: { profileImage: true },
+    });
+
     const updatedUser = await prisma.adminUser.update({
       where: { id: auth.userId },
       data,
@@ -458,6 +493,11 @@ export async function updateProfile(formData) {
         bio: true,
       },
     });
+
+    await cleanupReplacedCloudinaryUrls(
+      existingUser?.profileImage,
+      updatedUser.profileImage
+    );
 
     await logAdminActivity({
       adminId: auth.userId,
@@ -522,28 +562,40 @@ export async function revokeSession(sessionId) {
 
   try {
     await prisma.adminSession.updateMany({
-      where: { id: sessionId, userId: auth.userId },
+      where: { id: sessionId, userId: auth.userId, isRevoked: false },
       data: { isRevoked: true, revokedReason: "USER_REVOKED" },
     });
+
+    const revokedCurrent = Boolean(auth.sid && sessionId === auth.sid);
+    if (revokedCurrent) {
+      const cookieStore = await cookies();
+      cookieStore.delete(ACCESS_COOKIE);
+      cookieStore.delete(REFRESH_COOKIE);
+    } else {
+      await rotateSessionCookiesForAuth(auth);
+    }
+
     await logAdminActivity({
       adminId: auth.userId,
       action: "SESSION_REVOKE",
       entityType: "AdminSession",
       entityId: sessionId,
-      summary: "Revoked active session",
+      summary: revokedCurrent
+        ? "Revoked current active session"
+        : "Revoked active session",
     });
-    return { success: true };
+    return { success: true, revokedCurrent };
   } catch {
     return { success: false, error: "Failed to revoke session." };
   }
 }
 
 export async function revokeAllSessions() {
-  const auth = await verifyAdminSession();
+  const auth = await verifyAdminWriteSession();
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
-    await prisma.adminSession.updateMany({
+    const result = await prisma.adminSession.updateMany({
       where: {
         userId: auth.userId,
         isRevoked: false,
@@ -552,7 +604,19 @@ export async function revokeAllSessions() {
       data: { isRevoked: true, revokedReason: "USER_REVOKED_OTHERS" },
     });
 
-    return { success: true, message: "All other sessions revoked." };
+    await logAdminActivity({
+      adminId: auth.userId,
+      action: "BULK_SESSION_REVOKE",
+      entityType: "AdminUser",
+      entityId: auth.userId,
+      summary: `Revoked ${result.count} other session(s)`,
+    });
+
+    return {
+      success: true,
+      count: result.count,
+      message: `Revoked ${result.count} other session(s).`,
+    };
   } catch {
     return { success: false, error: "Failed to revoke sessions." };
   }

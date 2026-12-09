@@ -13,6 +13,7 @@ import {
 } from "lucide-react";
 import HeroMediaUploader from "@/components/admin/shared/HeroMediaUploader";
 import ToggleSwitch from "@/components/shared/ToggleSwitch";
+import { cleanupUnusedCloudinaryClient } from "@/lib/client-media";
 
 const ALIGNMENTS = [
   { value: "left", label: "Left", icon: AlignLeft },
@@ -71,6 +72,8 @@ export default function PromoCarouselEditor({
   };
 
   const removeSlide = (idx) => {
+    const removed = slides[idx];
+    cleanupUnusedCloudinaryClient([removed?.mediaUrl, removed?.mobileMediaUrl]);
     onChange({
       ...carousel,
       slides: slides.filter((_, i) => i !== idx),

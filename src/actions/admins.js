@@ -1,8 +1,15 @@
 "use server";
 
+import { cookies } from "next/headers";
 import { prisma } from "@/lib/prisma";
-import { verifyAdminSession, validatePassword } from "@/actions/auth";
+import {
+  verifyAdminSession,
+  verifyAdminWriteSession,
+  rotateSessionCookiesForAuth,
+  validatePassword,
+} from "@/actions/auth";
 import { PERMISSIONS, normalizeAdminRole, ADMIN_ROLES } from "@/lib/rbac";
+import { ACCESS_COOKIE, REFRESH_COOKIE } from "@/lib/auth-tokens";
 import { activeSessionWhere } from "@/lib/session-auth";
 import { logAdminActivity } from "@/lib/activity";
 import bcrypt from "bcryptjs";
@@ -117,7 +124,7 @@ export async function getAllAdminsSessions() {
 }
 
 export async function createAdminUser(formData) {
-  const auth = await verifyAdminSession(PERMISSIONS.ADMINS_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.ADMINS_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -211,7 +218,7 @@ export async function createAdminUser(formData) {
 }
 
 export async function updateAdminUser(formData) {
-  const auth = await verifyAdminSession(PERMISSIONS.ADMINS_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.ADMINS_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {
@@ -346,7 +353,7 @@ export async function updateAdminUser(formData) {
 }
 
 export async function toggleAdminActive(targetId, isActive) {
-  const auth = await verifyAdminSession(PERMISSIONS.ADMINS_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.ADMINS_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
   if (targetId === auth.userId && !isActive) {
     return { success: false, error: "You cannot deactivate your own active account." };
@@ -405,7 +412,7 @@ export async function toggleAdminActive(targetId, isActive) {
 }
 
 export async function updateAdminRole(targetId, rawRole) {
-  const auth = await verifyAdminSession(PERMISSIONS.ADMINS_MANAGE);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.ADMINS_MANAGE);
   if (!auth) return { success: false, error: "Unauthorized" };
   if (!ADMIN_ROLES.includes(rawRole)) {
     return { success: false, error: "Invalid role." };
@@ -466,6 +473,15 @@ export async function revokeAdminSessionById(sessionId) {
       data: { isRevoked: true, revokedReason: "ADMIN_REVOKED" },
     });
 
+    const revokedCurrent = Boolean(auth.sid && sessionId === auth.sid);
+    if (revokedCurrent) {
+      const cookieStore = await cookies();
+      cookieStore.delete(ACCESS_COOKIE);
+      cookieStore.delete(REFRESH_COOKIE);
+    } else {
+      await rotateSessionCookiesForAuth(auth);
+    }
+
     await logAdminActivity({
       adminId: auth.userId,
       action: "SESSION_REVOKE",
@@ -475,14 +491,14 @@ export async function revokeAdminSessionById(sessionId) {
     });
 
     revalidatePath("/desk/admins");
-    return { success: true };
+    return { success: true, revokedCurrent };
   } catch {
     return { success: false, error: "Failed to revoke session." };
   }
 }
 
 export async function revokeAllSessionsForAdmin(targetUserId, { keepCurrent = true } = {}) {
-  const auth = await verifyAdminSession(PERMISSIONS.SESSIONS_MANAGE_ALL);
+  const auth = await verifyAdminWriteSession(PERMISSIONS.SESSIONS_MANAGE_ALL);
   if (!auth) return { success: false, error: "Unauthorized" };
 
   try {

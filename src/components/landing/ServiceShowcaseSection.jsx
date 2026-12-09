@@ -101,29 +101,32 @@ export default function ServiceShowcaseSection({ services = [], config = {} }) {
             ))}
           </div>
         ) : (
-          <Splide
-            options={{
-              type: list.length > 3 ? "loop" : "slide",
-              perPage: 3,
-              gap: "1.5rem",
-              autoplay: true,
-              interval: 5000,
-              pauseOnHover: true,
-              arrows: true,
-              pagination: true,
-              breakpoints: {
-                1024: { perPage: 2 },
-                640: { perPage: 1 },
-              },
-            }}
-            aria-label="Services Showcase"
-          >
-            {list.map((svc) => (
-              <SplideSlide key={svc.id} className="pb-2">
-                <ServiceCard svc={svc} />
-              </SplideSlide>
-            ))}
-          </Splide>
+          <div className="hero-splide">
+            <Splide
+              key={`svc-showcase-${list.length}-${list.map((s) => s.id).join("|")}`}
+              options={{
+                type: list.length > 3 ? "loop" : "slide",
+                perPage: 3,
+                gap: "1.5rem",
+                autoplay: true,
+                interval: 5000,
+                pauseOnHover: true,
+                arrows: true,
+                pagination: true,
+                breakpoints: {
+                  1024: { perPage: 2 },
+                  640: { perPage: 1 },
+                },
+              }}
+              aria-label="Services Showcase"
+            >
+              {list.map((svc) => (
+                <SplideSlide key={svc.id} className="pb-2">
+                  <ServiceCard svc={svc} />
+                </SplideSlide>
+              ))}
+            </Splide>
+          </div>
         )}
       </div>
     </section>
