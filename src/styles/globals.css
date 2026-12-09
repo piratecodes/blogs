@@ -1,0 +1,440 @@
+@import "tailwindcss";
+@import "./jodit.css";
+
+@plugin "@tailwindcss/typography";
+@plugin 'tailwind-scrollbar' {
+  nocompatible: true;
+  preferredStrategy: 'pseudoelements';
+}
+
+@utility container {
+  margin-inline: auto;
+}
+
+:root {
+  /* Core 5 Brand Tokens (Overridden dynamically from BrandSettings in public layout) */
+  --brand-primary: #953918;
+  --brand-primary-container: #b5502e;
+  --brand-secondary: #516169;
+  --brand-background: #fcf9f2;
+  --brand-on-surface: #1c1c18;
+
+  /* Derived Surface & Contrast Tokens */
+  --color-primary: var(--brand-primary);
+  --color-primary-container: var(--brand-primary-container);
+  --color-secondary: var(--brand-secondary);
+  --color-background: var(--brand-background);
+  --color-surface: var(--brand-background);
+  --color-on-background: var(--brand-on-surface);
+  --color-on-surface: var(--brand-on-surface);
+
+  --color-surface-tint: color-mix(in srgb, var(--brand-primary) 90%, white 10%);
+  --color-surface-bright: var(--brand-background);
+  --color-surface-container-lowest: #ffffff;
+  --color-surface-container-low: color-mix(in srgb, var(--brand-background) 96%, var(--brand-on-surface) 4%);
+  --color-surface-container: color-mix(in srgb, var(--brand-background) 93%, var(--brand-on-surface) 7%);
+  --color-surface-container-high: color-mix(in srgb, var(--brand-background) 89%, var(--brand-on-surface) 11%);
+  --color-surface-container-highest: color-mix(in srgb, var(--brand-background) 85%, var(--brand-on-surface) 15%);
+  --color-surface-variant: color-mix(in srgb, var(--brand-background) 85%, var(--brand-on-surface) 15%);
+  --color-surface-dim: color-mix(in srgb, var(--brand-background) 80%, var(--brand-on-surface) 20%);
+
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #fff0eb;
+  --color-on-primary-fixed: #3a0b00;
+  --color-on-primary-fixed-variant: color-mix(in srgb, var(--brand-primary) 85%, black 15%);
+  --color-primary-fixed: color-mix(in srgb, var(--brand-primary) 22%, white 78%);
+  --color-primary-fixed-dim: color-mix(in srgb, var(--brand-primary) 42%, white 58%);
+  --color-inverse-primary: color-mix(in srgb, var(--brand-primary) 42%, white 58%);
+
+  --color-on-secondary: #ffffff;
+  --color-secondary-container: color-mix(in srgb, var(--brand-secondary) 22%, white 78%);
+  --color-on-secondary-container: color-mix(in srgb, var(--brand-secondary) 92%, black 8%);
+  --color-secondary-fixed: color-mix(in srgb, var(--brand-secondary) 22%, white 78%);
+  --color-secondary-fixed-dim: color-mix(in srgb, var(--brand-secondary) 35%, white 65%);
+  --color-on-secondary-fixed: #0e1e24;
+  --color-on-secondary-fixed-variant: color-mix(in srgb, var(--brand-secondary) 78%, black 22%);
+
+  --color-tertiary: #585653;
+  --color-on-tertiary: #ffffff;
+  --color-tertiary-container: #706e6b;
+  --color-on-tertiary-container: #f6f2ee;
+  --color-tertiary-fixed: #e6e2de;
+  --color-tertiary-fixed-dim: #cac6c2;
+  --color-on-tertiary-fixed: #1c1b19;
+  --color-on-tertiary-fixed-variant: #484644;
+
+  --color-on-surface-variant: color-mix(in srgb, var(--brand-on-surface) 72%, var(--brand-primary) 28%);
+  --color-outline: color-mix(in srgb, var(--brand-on-surface) 45%, var(--brand-primary) 25%);
+  --color-outline-variant: color-mix(in srgb, var(--brand-primary) 25%, var(--brand-background) 75%);
+
+  --color-inverse-surface: #31312c;
+  --color-inverse-on-surface: #f3f0e9;
+
+  --color-error: #ba1a1a;
+  --color-on-error: #ffffff;
+  --color-error-container: #ffdad6;
+  --color-on-error-container: #93000a;
+}
+
+@theme inline {
+  --color-surface-tint: var(--color-surface-tint);
+  --color-surface-bright: var(--color-surface-bright);
+  --color-surface-container-high: var(--color-surface-container-high);
+  --color-on-tertiary-container: var(--color-on-tertiary-container);
+  --color-surface-variant: var(--color-surface-variant);
+  --color-on-primary-fixed: var(--color-on-primary-fixed);
+  --color-surface-dim: var(--color-surface-dim);
+  --color-inverse-on-surface: var(--color-inverse-on-surface);
+  --color-inverse-surface: var(--color-inverse-surface);
+  --color-on-primary-container: var(--color-on-primary-container);
+  --color-on-primary: var(--color-on-primary);
+  --color-secondary: var(--color-secondary);
+  --color-surface-container-low: var(--color-surface-container-low);
+  --color-tertiary-fixed-dim: var(--color-tertiary-fixed-dim);
+  --color-error: var(--color-error);
+  --color-background: var(--color-background);
+  --color-on-secondary: var(--color-on-secondary);
+  --color-on-tertiary-fixed: var(--color-on-tertiary-fixed);
+  --color-tertiary-container: var(--color-tertiary-container);
+  --color-surface: var(--color-surface);
+  --color-on-tertiary: var(--color-on-tertiary);
+  --color-on-background: var(--color-on-background);
+  --color-tertiary: var(--color-tertiary);
+  --color-primary-container: var(--color-primary-container);
+  --color-primary: var(--color-primary);
+  --color-surface-container-highest: var(--color-surface-container-highest);
+  --color-on-tertiary-fixed-variant: var(--color-on-tertiary-fixed-variant);
+  --color-on-secondary-fixed-variant: var(--color-on-secondary-fixed-variant);
+  --color-outline-variant: var(--color-outline-variant);
+  --color-on-surface-variant: var(--color-on-surface-variant);
+  --color-on-secondary-container: var(--color-on-secondary-container);
+  --color-outline: var(--color-outline);
+  --color-surface-container-lowest: var(--color-surface-container-lowest);
+  --color-on-primary-fixed-variant: var(--color-on-primary-fixed-variant);
+  --color-error-container: var(--color-error-container);
+  --color-on-surface: var(--color-on-surface);
+  --color-primary-fixed: var(--color-primary-fixed);
+  --color-tertiary-fixed: var(--color-tertiary-fixed);
+  --color-inverse-primary: var(--color-inverse-primary);
+  --color-on-secondary-fixed: var(--color-on-secondary-fixed);
+  --color-primary-fixed-dim: var(--color-primary-fixed-dim);
+  --color-secondary-container: var(--color-secondary-container);
+  --color-secondary-fixed: var(--color-secondary-fixed);
+  --color-on-error-container: var(--color-on-error-container);
+  --color-secondary-fixed-dim: var(--color-secondary-fixed-dim);
+  --color-surface-container: var(--color-surface-container);
+  --color-on-error: var(--color-on-error);
+
+  /* Fonts */
+  --font-sans: var(--brand-font-sans, var(--font-inter), ui-sans-serif, system-ui, sans-serif);
+  --font-display: var(--brand-font-display, var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif);
+
+  --animate-marquee: marquee 25s linear infinite;
+  --animate-gradient: gradient 8s linear infinite;
+}
+
+@layer base {
+  body {
+    background-color: var(--color-background);
+    color: var(--color-on-background);
+  }
+}
+
+@theme {
+  @keyframes marquee {
+    0% { transform: translateX(0); }
+    100% { transform: translateX(-50%); }
+  }
+
+  @keyframes gradient {
+    0% { background-position: 0% 50%; }
+    50% { background-position: 100% 50%; }
+    100% { background-position: 0% 50%; }
+  }
+}
+
+/* Desk Dark Terminal overrides */
+html.dark {
+  --brand-font-sans: var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+  --brand-font-display: var(--font-space-grotesk), ui-sans-serif, system-ui, sans-serif;
+  --color-background: #0b0c10;
+  --color-surface: #0b0c10;
+  --color-surface-bright: #14161e;
+  --color-surface-container-lowest: #11131a;
+  --color-surface-container-low: #171a24;
+  --color-surface-container: #1c202c;
+  --color-surface-container-high: #232836;
+  --color-surface-container-highest: #2b3142;
+  --color-on-background: #f1f0ea;
+  --color-on-surface: #f1f0ea;
+  --color-on-surface-variant: #a8b0bf;
+  --color-secondary: #8ea0ad;
+  --color-outline: #687385;
+  --color-outline-variant: #2d3446;
+  --color-inverse-surface: #f3f0e9;
+  --color-inverse-on-surface: #1c1c18;
+  --color-primary: #d96b43;
+  --color-primary-container: #b5502e;
+  --color-on-primary: #ffffff;
+  --color-on-primary-container: #fff0eb;
+}
+
+/* Jodit insight Content Unreset (Fixed for Tailwind Typography) */
+.insight-content h1,
+.insight-content h2,
+.insight-content h3,
+.insight-content h4,
+.insight-content h5,
+.insight-content h6 {
+  scroll-margin-top: 6rem !important;
+}
+
+.insight-content [style*="font-size"] {
+  font-size: var(--jodit-font-size, inherit) !important;
+}
+
+.insight-content {
+  overflow-wrap: break-word;
+  word-wrap: break-word;
+}
+
+.insight-content img,
+.insight-content video,
+.insight-content iframe {
+  max-width: 100% !important;
+  height: auto !important;
+  border-radius: 1rem;
+}
+
+.insight-content pre {
+  max-width: 100%;
+  overflow-x: auto;
+}
+
+.insight-content .table-responsive-wrapper {
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 1.75rem 0 !important;
+  border-radius: 0.75rem;
+  border: 1px solid var(--color-surface-container-highest);
+  background-color: transparent !important;
+}
+
+.insight-content .table-responsive-wrapper::-webkit-scrollbar {
+  height: 6px;
+}
+.insight-content .table-responsive-wrapper::-webkit-scrollbar-track {
+  background: var(--color-surface-container);
+  border-radius: 4px;
+}
+.insight-content .table-responsive-wrapper::-webkit-scrollbar-thumb {
+  background: var(--color-surface-container-highest);
+  border-radius: 4px;
+}
+.insight-content .table-responsive-wrapper::-webkit-scrollbar-thumb:hover {
+  background: var(--color-outline);
+}
+
+.insight-content table {
+  width: 100% !important;
+  min-width: 100%;
+  max-width: 100%;
+  border-collapse: collapse !important;
+  margin: 0 !important;
+  table-layout: auto;
+  background-color: transparent !important;
+}
+
+.insight-content > table {
+  display: block;
+  max-width: 100%;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  margin: 1.75rem 0 !important;
+  background-color: transparent !important;
+}
+
+.insight-content table td,
+.insight-content table th {
+  border: 1px solid var(--color-surface-container-highest) !important;
+  padding: 0.75rem 1rem !important;
+  vertical-align: middle !important;
+}
+
+.insight-content table td {
+  background-color: transparent !important;
+}
+
+.insight-content table th,
+.insight-content.prose table th,
+.insight-content table thead th,
+.insight-content.prose thead th {
+  background-color: var(--color-surface-container) !important;
+  font-weight: 700 !important;
+  color: var(--color-on-surface) !important;
+  text-align: left;
+  vertical-align: middle !important;
+}
+
+.insight-content table th[align="center"],
+.insight-content table td[align="center"],
+.insight-content table th[align="middle"],
+.insight-content table td[align="middle"],
+.insight-content table th[style*="text-align: center" i],
+.insight-content table td[style*="text-align: center" i],
+.insight-content table th[style*="text-align:center" i],
+.insight-content table td[style*="text-align:center" i] {
+  text-align: center !important;
+}
+
+.insight-content table th[align="right"],
+.insight-content table td[align="right"],
+.insight-content table th[style*="text-align: right" i],
+.insight-content table td[style*="text-align: right" i],
+.insight-content table th[style*="text-align:right" i],
+.insight-content table td[style*="text-align:right" i] {
+  text-align: right !important;
+}
+
+.insight-content table th[align="left"],
+.insight-content table td[align="left"],
+.insight-content table th[style*="text-align: left" i],
+.insight-content table td[style*="text-align: left" i],
+.insight-content table th[style*="text-align:left" i],
+.insight-content table td[style*="text-align:left" i] {
+  text-align: left !important;
+}
+
+.insight-content p {
+  margin-bottom: 1.25rem !important;
+  line-height: 1.75 !important;
+  color: var(--color-on-surface-variant) !important;
+}
+
+.insight-content ul {
+  list-style-type: disc !important;
+  padding-left: 2rem !important;
+  margin-bottom: 1rem !important;
+  color: var(--color-on-surface-variant) !important;
+}
+
+.insight-content ol {
+  list-style-type: decimal !important;
+  padding-left: 2rem !important;
+  margin-bottom: 1rem !important;
+  color: var(--color-on-surface-variant) !important;
+}
+
+.insight-content li {
+  margin-bottom: 0.35rem !important;
+  display: list-item !important;
+}
+
+.insight-content a {
+  color: var(--color-primary) !important;
+  font-weight: 700 !important;
+  text-decoration: underline !important;
+  text-decoration-color: var(--color-primary) !important;
+  text-underline-offset: 4px !important;
+  text-decoration-thickness: 2px !important;
+  transition: all 0.3s ease !important;
+}
+
+.insight-content a:hover {
+  color: var(--color-primary-container) !important;
+  text-decoration-color: var(--color-primary-container) !important;
+  opacity: 0.85 !important;
+}
+
+@keyframes fade-in-right {
+  from { opacity: 0; transform: translateX(-20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes fade-in-left {
+  from { opacity: 0; transform: translateX(20px); }
+  to { opacity: 1; transform: translateX(0); }
+}
+
+@keyframes fade-in-up {
+  from { opacity: 0; transform: translateY(20px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes shimmer {
+  0% { transform: translateX(-100%); }
+  100% { transform: translateX(400%); }
+}
+
+@keyframes floatAurora {
+  0% { transform: translate(0, 0) scale(1); }
+  100% { transform: translate(-4%, 6%) scale(1.08); }
+}
+
+@keyframes panGrid {
+  0% { background-position: 0 0; }
+  100% { background-position: 24px 24px; }
+}
+
+@keyframes heartbeatDraw {
+  0% { stroke-dashoffset: 150; }
+  100% { stroke-dashoffset: 0; }
+}
+
+*:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--color-background), 0 0 15px 4px color-mix(in srgb, var(--color-primary) 50%, transparent);
+  transition: box-shadow 0.2s ease;
+}
+
+/* Modern Splide Carousel Controls (Landing Hero & Service Showcases) */
+.hero-splide .splide__arrow {
+  width: 2.35rem;
+  height: 2.35rem;
+  border-radius: 9999px;
+  background: rgba(15, 17, 23, 0.52);
+  backdrop-filter: blur(8px);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffffff;
+  opacity: 0.9;
+  transition: transform 0.2s ease, background-color 0.2s ease, border-color 0.2s ease;
+}
+
+@media (max-width: 639px) {
+  .hero-splide .splide__arrow {
+    display: none;
+  }
+}
+
+.hero-splide .splide__arrow:hover {
+  background: var(--color-primary);
+  border-color: var(--color-primary);
+  transform: translateY(-50%) scale(1.06);
+}
+
+.hero-splide .splide__arrow svg {
+  fill: currentColor;
+  width: 0.95rem;
+  height: 0.95rem;
+}
+
+.hero-splide .splide__pagination {
+  bottom: 0.9rem;
+  gap: 0.45rem;
+}
+
+.hero-splide .splide__pagination__page {
+  width: 0.5rem;
+  height: 0.5rem;
+  border-radius: 9999px;
+  background: rgba(255, 255, 255, 0.4);
+  transition: width 0.25s ease, background-color 0.25s ease;
+}
+
+.hero-splide .splide__pagination__page.is-active {
+  width: 1.5rem;
+  background: var(--color-primary);
+  transform: none;
+}
